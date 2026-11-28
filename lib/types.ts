@@ -147,3 +147,27 @@ export interface GoalWithParts extends Goal {
   checkpoints: Checkpoint[];
   goal_actions: GoalAction[];
 }
+
+/** One logged goal action: a check, a number, or a timer (running while ended_at is empty). */
+export interface GoalLog {
+  id: string;
+  goal_action_id: string;
+  scheduled_action_id: string | null;
+  date: string;
+  started_at: string | null;
+  ended_at: string | null;
+  minutes: number | null;
+  amount: number | null;
+  created_at: string;
+}
+
+export interface RunningTimer extends GoalLog {
+  goal_actions: { name: string; unit: string; goals: { id: string; name: string; colour: string } };
+}
+
+export interface AppSettings {
+  id: string;
+  daily_cap: number;
+  good_week_pct: number;
+  week_starts: "monday" | "sunday";
+}

@@ -18,7 +18,7 @@ import type { GoalWithParts } from "@/lib/types";
 
 type SheetState = { kind: "new" } | { kind: "edit"; goal: GoalWithParts } | { kind: "colour"; goal: GoalWithParts } | null;
 
-/** Edit goals: new goal, change fields, drag to reorder, tap a dot to recolour, pause, archive. */
+/** Manage goals: new goal, change fields, drag to reorder, tap a dot to recolour, pause, archive. */
 export default function EditGoalsPage() {
   const toast = useToast();
   const router = useRouter();
@@ -73,7 +73,7 @@ export default function EditGoalsPage() {
         <ChevronLeft size={18} /> Goals
       </Link>
       <header className="flex items-center justify-between gap-3 pb-3">
-        <h1 className="text-[26px] font-extrabold">Edit goals</h1>
+        <h1 className="text-[26px] font-extrabold">Manage goals</h1>
         <button type="button" onClick={() => setSheet({ kind: "new" })} className="btn bg-ink px-4 text-white">
           <Plus size={18} /> New goal
         </button>
@@ -83,7 +83,7 @@ export default function EditGoalsPage() {
         <LoadingCards count={4} />
       ) : (
         <>
-          <p className="mb-2 px-1 text-xs text-ink-soft">Drag the dotted handle to reorder. Tap a colour dot to recolour, or a goal to edit it.</p>
+          <p className="mb-2 px-1 text-xs text-ink-soft">Add, reorder, recolour, pause or archive goals here. Drag the dotted handle to reorder, tap a colour dot to recolour, or tap a goal to edit it.</p>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={current.map((g) => g.id)} strategy={verticalListSortingStrategy}>
               <ul className="space-y-2">
@@ -121,12 +121,12 @@ export default function EditGoalsPage() {
       <Sheet open={sheet?.kind === "new"} onClose={() => setSheet(null)} title="New goal">
         {sheet?.kind === "new" && (
           <GoalForm
-            submitLabel="Create goal, then add checkpoints"
+            submitLabel="Create goal, then add its steps"
             onSave={async (values) => {
               setSheet(null);
               try {
                 const goal = await createGoal(values, current.length);
-                toast.show({ message: "Goal created. Now add its actions and checkpoints." });
+                toast.show({ message: "Goal created. Now add its weekly steps and signposts." });
                 router.push(`/goals/${goal.id}`);
               } catch (e) {
                 toast.error("Couldn't create the goal", e);
@@ -143,7 +143,7 @@ export default function EditGoalsPage() {
               <GoalForm initial={sheet.goal} submitLabel="Save" onSave={(values) => save(() => updateGoal(sheet.goal.id, values), "Saved")} />
             )}
             <Link href={`/goals/${sheet.goal.id}`} className="btn w-full bg-cream text-ink">
-              Open checkpoints and actions
+              Open weekly steps and signposts
             </Link>
             <div className="border-t border-line pt-4">
               <GoalStatusControls

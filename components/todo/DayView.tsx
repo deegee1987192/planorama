@@ -8,6 +8,7 @@ import { LoadingCards } from "@/components/ui";
 import { addDays, dateRange, longDate, monthDay, weekStart, weekdayShort } from "@/lib/dates";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import type { TaskSummary } from "@/lib/types";
+import { TodayGoals } from "@/components/goals/TodayGoals";
 import { AddTaskRow, TaskExtras } from "./DayCard";
 import { CalendarBadge, calendarColor, eventTime } from "./DayEvents";
 import { TaskBoard } from "./TaskBoard";
@@ -89,6 +90,12 @@ export function DayView({ calendarOn }: { calendarOn: boolean }) {
           );
         })}
       </div>
+
+      {selected === today && (
+        <div className="mt-4">
+          <TodayGoals today={today} />
+        </div>
+      )}
 
       {/* Chosen day */}
       <div className="mb-2 mt-5 flex flex-wrap items-center justify-between gap-2 px-1">

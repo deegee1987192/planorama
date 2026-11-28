@@ -191,7 +191,7 @@ export async function updateAction(id: string, patch: Partial<GoalAction>): Prom
 export async function deleteAction(id: string): Promise<void> {
   const { error } = await db().from("goal_actions").delete().eq("id", id);
   if (error) {
-    if (error.code === "23503") throw new Error("This action has logged history, so it can't be deleted. Archive the goal instead.");
+    if (error.code === "23503") throw new Error("This step has logged history, so it can't be deleted. Archive the goal instead.");
     throw error;
   }
 }

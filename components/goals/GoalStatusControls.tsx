@@ -43,7 +43,7 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
           onClick={() =>
             run(async () => {
               const moved = await resumeGoal(goal);
-              return moved ? `Resumed. Checkpoints moved ${moved} day${moved === 1 ? "" : "s"} later.` : "Resumed";
+              return moved ? `Resumed. Signposts moved ${moved} day${moved === 1 ? "" : "s"} later.` : "Resumed";
             })
           }
           className="btn w-full bg-white text-ink shadow-card"
@@ -56,7 +56,7 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
             Pause until
           </label>
           <input id="pause-until" type="date" min={addDays(todayISO(), 1)} value={until} onChange={(e) => setUntil(e.target.value)} className="field bg-white" />
-          <p className="mt-1.5 text-xs text-ink-soft">When it resumes, its unfinished checkpoints move later by the length of the pause.</p>
+          <p className="mt-1.5 text-xs text-ink-soft">When it resumes, its signposts not yet reached move later by the length of the pause.</p>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
@@ -81,7 +81,7 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
         disabled={busy}
         onClick={() => {
           if (!window.confirm(`Archive "${goal.name}"? It leaves Today, Goals and future weeks. Its history is kept and you can unarchive it.`)) return;
-          void run(async () => (await archiveGoal(goal), "Archived. Find it under Edit goals > Archived."));
+          void run(async () => (await archiveGoal(goal), "Archived. Find it under Manage > Archived."));
         }}
         className="btn w-full text-ink-soft"
       >

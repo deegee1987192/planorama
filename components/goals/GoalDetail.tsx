@@ -21,7 +21,11 @@ import {
   updateGoal,
 } from "@/lib/data/goals";
 import { addDays, dateOfTimestamp, daysBetween, monthDay } from "@/lib/dates";
-import type { Checkpoint, GoalAction, GoalWithParts } from "@/lib/types";
+import type { Checkpoint, GoalAction, GoalLog, GoalWithParts } from "@/lib/types";
+import { listLogsBetween } from "@/lib/data/logs";
+import { stepLabel, stepProgress, weekRange } from "@/lib/goal-progress";
+import { StepLogger } from "./StepLogger";
+import { TimerBanner, useRunningTimer } from "./TimerBanner";
 import { ActionForm, CheckpointForm, GoalForm, actionSummary, tierLabel } from "./GoalForms";
 import { GoalStatusControls } from "./GoalStatusControls";
 
@@ -39,14 +43,19 @@ export function GoalDetail({ id }: { id: string }) {
   const [goal, setGoal] = useState<GoalWithParts | null | undefined>(undefined);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [showAll, setShowAll] = useState(false);
+  const [logs, setLogs] = useState<GoalLog[]>([]);
+  const { timer } = useRunningTimer();
+  const week = useMemo(() => weekRange(today), [today]);
 
   const load = useCallback(async () => {
     try {
-      setGoal(await getGoal(id));
+      const [g, l] = await Promise.all([getGoal(id), listLogsBetween(week.start, week.end)]);
+      setGoal(g);
+      setLogs(l);
     } catch (e) {
       toast.error("Couldn't load the goal", e);
     }
-  }, [id, toast]);
+  }, [id, toast, week]);
 
   useSyncedLoad(load, [load]);
 
@@ -83,7 +92,7 @@ export function GoalDetail({ id }: { id: string }) {
   async function markReached(c: Checkpoint) {
     await act(() => setCheckpointReached(c, true), undefined, false);
     toast.show({
-      message: "Checkpoint reached. Nice work!",
+      message: "Signpost reached. Nice work!",
       actionLabel: "Undo",
       onAction: () => void act(() => setCheckpointReached(c, false), undefined, false),
     });
@@ -94,6 +103,8 @@ export function GoalDetail({ id }: { id: string }) {
       <Link href="/goals" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 pt-3 text-sm font-extrabold text-ink-soft">
         <ChevronLeft size={18} /> Goals
       </Link>
+
+      <TimerBanner />
 
       <header className="flex items-start justify-between gap-3 pb-4">
         <div className="min-w-0">
@@ -118,9 +129,9 @@ export function GoalDetail({ id }: { id: string }) {
       </header>
 
       {/* Checkpoints */}
-      <section className="card p-4" aria-label="Checkpoints">
+      <section className="card p-4" aria-label="Signposts">
         <div className="flex items-center justify-between pb-2">
-          <h2 className="text-[15px] font-extrabold">Checkpoints</h2>
+          <div><h2 className="text-[15px] font-extrabold">Signposts</h2><p className="text-xs text-ink-soft">Milestones with a date, on the way to December</p></div>
           {g.checkpoints.length > 0 && (
             <span className="text-xs font-bold text-ink-soft">
               {reached} of {g.checkpoints.length} reached
@@ -128,7 +139,7 @@ export function GoalDetail({ id }: { id: string }) {
           )}
         </div>
 
-        {g.checkpoints.length === 0 && <p className="py-1 text-sm text-ink-soft">No checkpoints. That&rsquo;s fine for a habit.</p>}
+        {g.checkpoints.length === 0 && <p className="py-1 text-sm text-ink-soft">No signposts. That&rsquo;s fine for a habit.</p>}
 
         <ul>
           {(activeIndex < 0 ? g.checkpoints : g.checkpoints.slice(0, activeIndex)).map((c) => (
@@ -156,7 +167,7 @@ export function GoalDetail({ id }: { id: string }) {
 
         {hiddenCount > 0 && (
           <button type="button" onClick={() => setShowAll(true)} className="min-h-[44px] pl-[34px] text-left text-xs font-bold text-ink-soft">
-            + {hiddenCount} later checkpoint{hiddenCount === 1 ? "" : "s"}
+            + {hiddenCount} later signpost{hiddenCount === 1 ? "" : "s"}
           </button>
         )}
         {showAll && later.length > 1 && (
@@ -167,27 +178,39 @@ export function GoalDetail({ id }: { id: string }) {
       </section>
 
       {/* Actions */}
-      <section className="card mt-3 p-4" aria-label="Actions">
-        <h2 className="pb-1 text-[15px] font-extrabold">Weekly actions</h2>
-        {g.goal_actions.length === 0 && <p className="py-1 text-sm text-ink-soft">No actions yet. Add what you&rsquo;ll do each week.</p>}
+      <section className="card mt-3 p-4" aria-label="Weekly steps">
+        <h2 className="text-[15px] font-extrabold">Weekly steps</h2>
+        <p className="pb-1 text-xs text-ink-soft">What you do each week. Log them here or on Today.</p>
+        {g.goal_actions.length === 0 && <p className="py-1 text-sm text-ink-soft">No weekly steps yet. Add what you&rsquo;ll do each week.</p>}
         <ul className="divide-y divide-line">
-          {g.goal_actions.map((a) => (
-            <li key={a.id}>
-              <button type="button" onClick={() => setSheet({ kind: "action", action: a })} className="flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
-                <span className="text-[15px] font-bold">{a.name}</span>
-                <span className="text-xs text-ink-soft">{actionSummary(a)}</span>
-              </button>
-            </li>
-          ))}
+          {g.goal_actions.map((a) => {
+            const p = stepProgress(a, logs, week, "week");
+            const pct = Math.round(Math.min(1, p.target ? p.done / p.target : 0) * 100);
+            return (
+              <li key={a.id} className="flex items-center gap-3 py-1">
+                <button type="button" onClick={() => setSheet({ kind: "action", action: a })} className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-1.5 text-left">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[15px] font-bold">{a.name}</span>
+                    <span className="shrink-0 text-xs font-bold text-ink-soft">{stepLabel(p)} this week</span>
+                  </span>
+                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[#F3E8DC]" aria-hidden="true">
+                    <span className="block h-1.5 rounded-full" style={{ width: `${pct}%`, backgroundColor: g.colour }} />
+                  </span>
+                  <span className="mt-1 text-xs text-ink-soft">{actionSummary(a)}</span>
+                </button>
+                {g.status === "active" && <StepLogger action={a} colour={g.colour} logs={logs} today={today} running={timer} onChanged={load} />}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setSheet({ kind: "checkpoint" })} className="btn bg-white text-ink shadow-card">
-          <Plus size={18} /> Add checkpoint
+          <Plus size={18} /> Add signpost
         </button>
         <button type="button" onClick={() => setSheet({ kind: "action" })} className="btn bg-white text-ink shadow-card">
-          <Plus size={18} /> Add action
+          <Plus size={18} /> Add weekly step
         </button>
       </div>
 
@@ -212,7 +235,7 @@ export function GoalDetail({ id }: { id: string }) {
       <Sheet
         open={sheet?.kind === "checkpoint"}
         onClose={() => setSheet(null)}
-        title={sheet?.kind === "checkpoint" && sheet.checkpoint ? "Edit checkpoint" : "New checkpoint"}
+        title={sheet?.kind === "checkpoint" && sheet.checkpoint ? "Edit signpost" : "New signpost"}
       >
         {sheet?.kind === "checkpoint" && (
           <>
@@ -221,14 +244,14 @@ export function GoalDetail({ id }: { id: string }) {
               onSave={(values) =>
                 act(
                   () => (sheet.checkpoint ? updateCheckpoint(sheet.checkpoint, values) : createCheckpoint(g.id, values)),
-                  sheet.checkpoint ? "Saved" : "Checkpoint added",
+                  sheet.checkpoint ? "Saved" : "Signpost added",
                 )
               }
               onDelete={
                 sheet.checkpoint
                   ? () => {
-                      if (window.confirm(`Delete the checkpoint "${sheet.checkpoint!.title}"?`))
-                        void act(() => deleteCheckpoint(sheet.checkpoint!), "Checkpoint deleted");
+                      if (window.confirm(`Delete the signpost "${sheet.checkpoint!.title}"?`))
+                        void act(() => deleteCheckpoint(sheet.checkpoint!), "Signpost deleted");
                     }
                   : undefined
               }
@@ -246,20 +269,20 @@ export function GoalDetail({ id }: { id: string }) {
         )}
       </Sheet>
 
-      <Sheet open={sheet?.kind === "action"} onClose={() => setSheet(null)} title={sheet?.kind === "action" && sheet.action ? "Edit action" : "New action"}>
+      <Sheet open={sheet?.kind === "action"} onClose={() => setSheet(null)} title={sheet?.kind === "action" && sheet.action ? "Edit weekly step" : "New weekly step"}>
         {sheet?.kind === "action" && (
           <ActionForm
             action={sheet.action}
             onSave={(values) =>
               act(
                 () => (sheet.action ? updateAction(sheet.action.id, values) : createAction(g.id, values, g.goal_actions.length)),
-                sheet.action ? "Saved" : "Action added",
+                sheet.action ? "Saved" : "Weekly step added",
               )
             }
             onDelete={
               sheet.action
                 ? () => {
-                    if (window.confirm(`Delete the action "${sheet.action!.name}"?`)) void act(() => deleteAction(sheet.action!.id), "Action deleted");
+                    if (window.confirm(`Delete the weekly step "${sheet.action!.name}"?`)) void act(() => deleteAction(sheet.action!.id), "Weekly step deleted");
                   }
                 : undefined
             }
@@ -403,7 +426,7 @@ function RescheduleForm({ goal, checkpoint, onSave }: { goal: GoalWithParts; che
       className="space-y-3"
     >
       <p className="text-sm text-ink-soft">
-        <span className="font-bold text-ink">{checkpoint.title}</span> is due {monthDay(checkpoint.due_date)}. Pick a new date and every later checkpoint moves
+        <span className="font-bold text-ink">{checkpoint.title}</span> is due {monthDay(checkpoint.due_date)}. Pick a new date and every later signpost moves
         by the same number of days.
       </p>
       <label className="label" htmlFor="resched-date">
@@ -413,7 +436,7 @@ function RescheduleForm({ goal, checkpoint, onSave }: { goal: GoalWithParts; che
       {days !== 0 && (
         <div className="rounded-2xl bg-cream p-3 text-sm">
           <p className="font-bold">
-            Moves {moving.length} checkpoint{moving.length === 1 ? "" : "s"} {Math.abs(days)} day{Math.abs(days) === 1 ? "" : "s"} {days > 0 ? "later" : "earlier"}:
+            Moves {moving.length} signpost{moving.length === 1 ? "" : "s"} {Math.abs(days)} day{Math.abs(days) === 1 ? "" : "s"} {days > 0 ? "later" : "earlier"}:
           </p>
           <ul className="mt-1 space-y-0.5 text-ink-soft">
             {moving.map((c) => (

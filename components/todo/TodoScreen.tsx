@@ -10,6 +10,7 @@ import { useStoredBoolean } from "@/lib/use-local-storage";
 import { DayCard } from "./DayCard";
 import { DayEvents } from "./DayEvents";
 import { DayView } from "./DayView";
+import { TimerBanner } from "@/components/goals/TimerBanner";
 import { TaskBoard } from "./TaskBoard";
 import { DeadlinesView } from "./DeadlinesView";
 import { DoneView } from "./DoneView";
@@ -41,6 +42,10 @@ export function TodoScreen() {
           <UserRound size={18} />
         </Link>
       </PageHeader>
+
+      <div className="mx-auto max-w-2xl">
+        <TimerBanner />
+      </div>
 
       <Segmented<Mode>
         label="View"

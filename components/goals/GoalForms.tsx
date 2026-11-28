@@ -139,7 +139,7 @@ export function CheckpointForm({
       <Field label="Due date" htmlFor="cp-due">
         <input id="cp-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className="field" required />
       </Field>
-      <Field label="Checkpoint" htmlFor="cp-title">
+      <Field label="Signpost" htmlFor="cp-title">
         <input id="cp-title" autoFocus={!checkpoint} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Run 30 minutes non-stop" className="field" />
       </Field>
       <Field label="How you'll know" htmlFor="cp-how">
@@ -155,7 +155,7 @@ export function CheckpointForm({
       </button>
       {onDelete && (
         <button type="button" onClick={onDelete} className="btn w-full text-danger-text">
-          <Trash2 size={18} /> Delete checkpoint
+          <Trash2 size={18} /> Delete signpost
         </button>
       )}
     </form>
@@ -201,7 +201,7 @@ export function ActionForm({
       }}
       className="space-y-4"
     >
-      <Field label="Action" htmlFor="act-name">
+      <Field label="Weekly step" htmlFor="act-name">
         <input id="act-name" autoFocus={!action} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Run" className="field" />
       </Field>
       <Field label="How much each week">
@@ -274,7 +274,7 @@ export function ActionForm({
       </button>
       {onDelete && (
         <button type="button" onClick={onDelete} className="btn w-full text-danger-text">
-          <Trash2 size={18} /> Delete action
+          <Trash2 size={18} /> Delete weekly step
         </button>
       )}
     </form>
