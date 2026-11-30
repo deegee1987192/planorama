@@ -8,6 +8,7 @@ import { useToast } from "@/components/providers/ToastProvider";
 import { EmptyState, LoadingCards, PageHeader, Segmented } from "@/components/ui";
 import { HeatMap } from "@/components/goals/HeatMap";
 import { TimerBanner } from "@/components/goals/TimerBanner";
+import { TodayGoals } from "@/components/goals/TodayGoals";
 import { activeCheckpoint, listGoals } from "@/lib/data/goals";
 import { listLogsBetween } from "@/lib/data/logs";
 import { getSettings } from "@/lib/data/settings";
@@ -68,6 +69,8 @@ export default function GoalsPage() {
       </PageHeader>
 
       <TimerBanner />
+
+      <TodayGoals today={today} />
 
       <Segmented<View>
         label="Show progress for"

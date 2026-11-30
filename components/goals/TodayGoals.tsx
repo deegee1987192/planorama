@@ -13,7 +13,7 @@ import { useRunningTimer } from "./TimerBanner";
 /**
  * Today's goals: the weekly steps of your active goals that still need doing this
  * week (plus any you did today), each with its check, timer or number control.
- * Once Sunday review schedules steps on days (next update), this shows that day's plan.
+ * Shown on the Goals tab. Once Sunday review schedules steps on days, this shows that day's plan.
  */
 export function TodayGoals({ today }: { today: string }) {
   const [goals, setGoals] = useState<GoalWithParts[] | null>(null);
