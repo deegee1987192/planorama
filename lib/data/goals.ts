@@ -195,3 +195,38 @@ export async function deleteAction(id: string): Promise<void> {
     throw error;
   }
 }
+
+// ---- Undo -------------------------------------------------------------------
+
+/** Puts back a deleted signpost exactly as it was (for Undo). */
+export async function restoreCheckpoint(c: Checkpoint): Promise<void> {
+  const { error } = await db().from("checkpoints").insert({
+    id: c.id,
+    goal_id: c.goal_id,
+    due_date: c.due_date,
+    title: c.title,
+    how_youll_know: c.how_youll_know,
+    status: c.status,
+    done_at: c.done_at,
+    best_result: c.best_result,
+  });
+  if (error) throw error;
+  await syncCheckpointStatuses(c.goal_id);
+}
+
+/** Puts back a deleted weekly step exactly as it was (for Undo). */
+export async function restoreAction(a: GoalAction): Promise<void> {
+  const { error } = await db().from("goal_actions").insert({
+    id: a.id,
+    goal_id: a.goal_id,
+    name: a.name,
+    per_week: a.per_week,
+    hours_per_week: a.hours_per_week,
+    track_by: a.track_by,
+    unit: a.unit,
+    preferred_days: a.preferred_days,
+    preferred_time: a.preferred_time,
+    sort_order: a.sort_order,
+  });
+  if (error) throw error;
+}

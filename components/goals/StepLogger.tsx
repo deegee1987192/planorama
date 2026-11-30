@@ -6,6 +6,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { deleteLog, isFinished, logCheck, logNumber, startTimer } from "@/lib/data/logs";
 import type { GoalAction, GoalLog, RunningTimer } from "@/lib/types";
+import { sessionMinutes } from "@/lib/goal-progress";
 
 /**
  * The log control for one weekly step, depending on how it's tracked:
@@ -76,9 +77,9 @@ export function StepLogger({
         disabled={busy}
         onClick={() =>
           done
-            ? run(() => deleteLog(todays[todays.length - 1].id), "Unticked")
+            ? run(() => deleteLog(todays[todays.length - 1].id), "Unticked", () => logCheck(action.id, today, sessionMinutes(action)))
             : run(async () => {
-                const log = await logCheck(action.id, today);
+                const log = await logCheck(action.id, today, sessionMinutes(action));
                 undoId = log.id;
               }, `${action.name}: done`, () => deleteLog(undoId))
         }
@@ -120,7 +121,7 @@ export function StepLogger({
         if (!value.trim() || !Number.isFinite(n)) return;
         setValue("");
         void run(async () => {
-          const log = await logNumber(action.id, n, today);
+          const log = await logNumber(action.id, n, today, sessionMinutes(action));
           undoId = log.id;
         }, `Logged ${n}${action.unit ? ` ${action.unit}` : ""}`, () => deleteLog(undoId));
       }}

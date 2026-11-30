@@ -30,7 +30,7 @@ const GOALS: SeedGoal[] = [
     tier: "big_goal",
     colour: "#E4572E",
     status: "active",
-    actions: [{ name: "Run", per_week: 3, track_by: "timer", unit: "km" }],
+    actions: [{ name: "Run", per_week: 3, hours_per_week: 1.5, track_by: "timer", unit: "km" }],
     checkpoints: [
       ["2026-12-31", "Run/walk 20 minutes, 3x a week, without stopping to rest"],
       ["2027-01-15", "Registered for a May/June half marathon"],
@@ -48,7 +48,7 @@ const GOALS: SeedGoal[] = [
     tier: "big_goal",
     colour: "#2F6FDB",
     status: "active",
-    actions: [{ name: "Build session", per_week: 2, track_by: "timer" }],
+    actions: [{ name: "Build session", per_week: 2, hours_per_week: 3, track_by: "timer" }],
     checkpoints: [
       ["2026-12-31", "Spec done: screens, rubric flow, what the AI produces"],
       ["2027-01-15", "One long recording on one paper gives clean, organized feedback"],
@@ -67,7 +67,7 @@ const GOALS: SeedGoal[] = [
     status: "active",
     actions: [
       { name: "MetaClass work", hours_per_week: 4, track_by: "timer" },
-      { name: "Professor outreach", per_week: 1, track_by: "check" },
+      { name: "Professor outreach", per_week: 1, hours_per_week: 0.5, track_by: "check" },
     ],
     checkpoints: [
       ["2027-02-28", "Setup decided"],
@@ -83,7 +83,7 @@ const GOALS: SeedGoal[] = [
     tier: "give_back",
     colour: "#C4441F",
     status: "active",
-    actions: [{ name: "Club step", per_week: 1, track_by: "check" }],
+    actions: [{ name: "Club step", per_week: 1, hours_per_week: 0.5, track_by: "check" }],
     checkpoints: [
       ["2027-02-28", "Focus picked"],
       ["2027-04-30", "Approved"],
@@ -98,7 +98,7 @@ const GOALS: SeedGoal[] = [
     tier: "social",
     colour: "#D98A1C",
     status: "active",
-    actions: [{ name: "Group session", per_week: 1, track_by: "check" }],
+    actions: [{ name: "Group session", per_week: 1, hours_per_week: 1, track_by: "check" }],
     checkpoints: [
       ["2027-01-31", "Three options tried"],
       ["2027-02-28", "Committed to 1–2 groups"],
@@ -112,7 +112,7 @@ const GOALS: SeedGoal[] = [
     status: "active",
     actions: [
       { name: "Protein and fibre targets", per_week: 5, track_by: "check" },
-      { name: "Sunday meal prep", per_week: 1, track_by: "check" },
+      { name: "Sunday meal prep", per_week: 1, hours_per_week: 1, track_by: "check" },
     ],
     checkpoints: [],
   },
@@ -122,7 +122,7 @@ const GOALS: SeedGoal[] = [
     tier: "foundation",
     colour: "#6C4AB6",
     status: "active",
-    actions: [{ name: "Read 20 pages", per_week: 5, track_by: "timer", unit: "pages" }],
+    actions: [{ name: "Read 20 pages", per_week: 5, hours_per_week: 2.5, track_by: "timer", unit: "pages" }],
     checkpoints: [
       ["2027-03-31", "3 books"],
       ["2027-06-30", "6 books"],
@@ -147,7 +147,7 @@ const GOALS: SeedGoal[] = [
     colour: "#C2185B",
     status: "paused",
     paused_until: "2027-07-01",
-    actions: [{ name: "Learning session", per_week: 2, track_by: "timer" }],
+    actions: [{ name: "Learning session", per_week: 2, hours_per_week: 2, track_by: "timer" }],
     checkpoints: [
       ["2027-08-31", "1 course or skill finished"],
       ["2027-10-31", "2 courses or skills finished"],
@@ -220,4 +220,39 @@ export async function ensureStartingData(): Promise<void> {
   );
   const { error: checkpointsError } = await db.from("checkpoints").insert(checkpoints);
   if (checkpointsError) throw checkpointsError;
+}
+
+/** Weekly time targets agreed on 2026-11-29 (minutes), for steps loaded before they existed. */
+const STARTING_MINUTES: Record<string, number> = {
+  Run: 90,
+  "Build session": 180,
+  "Professor outreach": 30,
+  "Club step": 30,
+  "Group session": 60,
+  "Sunday meal prep": 60,
+  "Read 20 pages": 150,
+  "Learning session": 120,
+};
+
+/**
+ * One-time upgrade: gives the starting steps their weekly time target. Only touches
+ * a step you have never edited (updated_at still equals created_at) and that has no
+ * time target yet, so your own changes are never overwritten and it can't run twice.
+ */
+export async function addStartingMinutes(): Promise<void> {
+  const db = getSupabase();
+  const { data, error } = await db
+    .from("goal_actions")
+    .select("id, name, hours_per_week, created_at, updated_at")
+    .in("name", Object.keys(STARTING_MINUTES))
+    .is("hours_per_week", null);
+  if (error) throw error;
+  for (const a of (data ?? []) as { id: string; name: string; created_at: string; updated_at: string }[]) {
+    if (a.created_at !== a.updated_at) continue;
+    const { error: updateError } = await db
+      .from("goal_actions")
+      .update({ hours_per_week: STARTING_MINUTES[a.name] / 60 })
+      .eq("id", a.id);
+    if (updateError) throw updateError;
+  }
 }

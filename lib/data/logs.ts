@@ -43,14 +43,14 @@ export async function stopTimer(log: GoalLog, minutes: number, amount: number | 
   if (error) throw error;
 }
 
-export async function logCheck(goalActionId: string, date = todayISO()): Promise<GoalLog> {
-  const { data, error } = await db().from("logs").insert({ goal_action_id: goalActionId, date }).select().single();
+export async function logCheck(goalActionId: string, date = todayISO(), minutes: number | null = null): Promise<GoalLog> {
+  const { data, error } = await db().from("logs").insert({ goal_action_id: goalActionId, date, minutes }).select().single();
   if (error) throw error;
   return data as GoalLog;
 }
 
-export async function logNumber(goalActionId: string, amount: number, date = todayISO()): Promise<GoalLog> {
-  const { data, error } = await db().from("logs").insert({ goal_action_id: goalActionId, date, amount }).select().single();
+export async function logNumber(goalActionId: string, amount: number, date = todayISO(), minutes: number | null = null): Promise<GoalLog> {
+  const { data, error } = await db().from("logs").insert({ goal_action_id: goalActionId, date, amount, minutes }).select().single();
   if (error) throw error;
   return data as GoalLog;
 }

@@ -21,9 +21,12 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** "3x a week · timer · km", "4 h a week · timer" */
 export function actionSummary(a: Pick<GoalAction, "per_week" | "hours_per_week" | "track_by" | "unit" | "preferred_days" | "preferred_time">): string {
   const parts: string[] = [];
-  if (a.hours_per_week) parts.push(`${a.hours_per_week} h a week`);
-  else if (a.per_week) parts.push(`${a.per_week}x a week`);
-  parts.push(a.track_by === "check" ? "check off" : a.track_by === "timer" ? "timer" : "number");
+  if (a.hours_per_week) {
+    const m = Math.round(Number(a.hours_per_week) * 60);
+    parts.push(`${m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`} a week`);
+    if (a.per_week) parts.push(`${a.per_week} sessions`);
+  } else if (a.per_week) parts.push(`${a.per_week} days a week`);
+  parts.push(a.track_by === "check" ? "tick" : a.track_by === "timer" ? "timer" : "number");
   if (a.unit) parts.push(a.unit);
   if (a.preferred_days.length) parts.push([...a.preferred_days].sort().map((d) => DAYS[d - 1]).join(", "));
   if (a.preferred_time) parts.push(a.preferred_time.slice(0, 5));
@@ -162,8 +165,12 @@ export function CheckpointForm({
   );
 }
 
-type Amount = "times" | "hours";
+type Measure = "time" | "days";
 
+/**
+ * A weekly step is measured by Time (minutes a week; every log adds minutes)
+ * or by Days (days a week; a day counts once anything is logged).
+ */
 export function ActionForm({
   action,
   onSave,
@@ -174,15 +181,20 @@ export function ActionForm({
   onDelete?: () => void;
 }) {
   const [name, setName] = useState(action?.name ?? "");
-  const [amount, setAmount] = useState<Amount>(action?.hours_per_week ? "hours" : "times");
-  const [count, setCount] = useState(String(action?.hours_per_week ?? action?.per_week ?? 1));
+  const [measure, setMeasure] = useState<Measure>(action && !action.hours_per_week ? "days" : "time");
+  const [minutes, setMinutes] = useState(String(action?.hours_per_week ? Math.round(Number(action.hours_per_week) * 60) : 60));
+  const [times, setTimes] = useState(String(action?.per_week ?? (action?.hours_per_week ? "" : 3)));
   const [trackBy, setTrackBy] = useState<TrackBy>(action?.track_by ?? "check");
   const [unit, setUnit] = useState(action?.unit ?? "");
   const [days, setDays] = useState<number[]>(action?.preferred_days ?? []);
   const [time, setTime] = useState(action?.preferred_time?.slice(0, 5) ?? "");
 
-  const n = Number(count);
-  const valid = name.trim() && Number.isFinite(n) && n > 0;
+  const mins = Number(minutes);
+  const count = times.trim() ? Number(times) : null;
+  const valid =
+    name.trim() &&
+    (measure === "time" ? Number.isFinite(mins) && mins > 0 && (count === null || (Number.isFinite(count) && count > 0)) : count !== null && Number.isFinite(count) && count > 0 && count <= 7);
+  const perSession = measure === "time" && valid ? Math.round(mins / Math.max(1, count ?? 1)) : null;
 
   return (
     <form
@@ -191,8 +203,8 @@ export function ActionForm({
         if (!valid) return;
         onSave({
           name: name.trim(),
-          per_week: amount === "times" ? Math.round(n) : null,
-          hours_per_week: amount === "hours" ? n : null,
+          per_week: count === null ? null : Math.round(count),
+          hours_per_week: measure === "time" ? Math.round(mins) / 60 : null,
           track_by: trackBy,
           unit: unit.trim(),
           preferred_days: [...days].sort(),
@@ -204,36 +216,49 @@ export function ActionForm({
       <Field label="Weekly step" htmlFor="act-name">
         <input id="act-name" autoFocus={!action} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Run" className="field" />
       </Field>
-      <Field label="How much each week">
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={amount === "times" ? 1 : 0.25}
-            step={amount === "times" ? 1 : 0.25}
-            value={count}
-            onChange={(e) => setCount(e.target.value)}
-            className="field w-24 text-center"
-            aria-label={amount === "times" ? "Times per week" : "Hours per week"}
-          />
-          <Segmented<Amount>
-            label="Unit"
-            options={[
-              { value: "times", label: "times a week" },
-              { value: "hours", label: "hours a week" },
-            ]}
-            value={amount}
-            onChange={setAmount}
-            activeClass="bg-ink text-white shadow-card"
-            className="flex-1"
-          />
-        </div>
-      </Field>
-      <Field label="Tracked by">
-        <Segmented<TrackBy>
-          label="Tracked by"
+
+      <Field label="Measure it by">
+        <Segmented<Measure>
+          label="Measure it by"
           options={[
-            { value: "check", label: "Check" },
+            { value: "time", label: "Time" },
+            { value: "days", label: "Days" },
+          ]}
+          value={measure}
+          onChange={(m) => {
+            setMeasure(m);
+            if (m === "days" && !times.trim()) setTimes("3");
+          }}
+          activeClass="bg-ink text-white shadow-card"
+        />
+        <p className="mt-1 text-xs text-ink-soft">
+          {measure === "time" ? "Progress shows time done and time left." : "Progress shows how many days you did it."}
+        </p>
+      </Field>
+
+      {measure === "time" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Minutes a week" htmlFor="act-mins">
+            <input id="act-mins" type="number" inputMode="numeric" min={5} step={5} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="field text-center" />
+          </Field>
+          <Field label="Sessions (optional)" htmlFor="act-times">
+            <input id="act-times" type="number" inputMode="numeric" min={1} value={times} onChange={(e) => setTimes(e.target.value)} placeholder="e.g. 3" className="field text-center" />
+          </Field>
+          <p className="col-span-2 -mt-1 text-xs text-ink-soft">
+            {formatMins(Number.isFinite(mins) ? mins : 0)} a week{perSession && count ? ` · about ${formatMins(perSession)} each time` : ""}. A tick counts as one session.
+          </p>
+        </div>
+      ) : (
+        <Field label="Days a week" htmlFor="act-days">
+          <input id="act-days" type="number" inputMode="numeric" min={1} max={7} value={times} onChange={(e) => setTimes(e.target.value)} className="field w-24 text-center" />
+        </Field>
+      )}
+
+      <Field label="Log it with">
+        <Segmented<TrackBy>
+          label="Log it with"
+          options={[
+            { value: "check", label: "Tick" },
             { value: "timer", label: "Timer" },
             { value: "number", label: "Number" },
           ]}
@@ -243,7 +268,7 @@ export function ActionForm({
         />
       </Field>
       {trackBy !== "check" && (
-        <Field label={trackBy === "timer" ? "Also log a number (optional)" : "Unit"} htmlFor="act-unit">
+        <Field label={trackBy === "timer" ? "Also note a number (optional)" : "Unit"} htmlFor="act-unit">
           <input id="act-unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="e.g. km, pages" className="field" />
         </Field>
       )}
@@ -279,4 +304,10 @@ export function ActionForm({
       )}
     </form>
   );
+}
+
+function formatMins(m: number): string {
+  const r = Math.max(0, Math.round(m));
+  const h = Math.floor(r / 60);
+  return h ? (r % 60 ? `${h}h ${r % 60}m` : `${h}h`) : `${r}m`;
 }

@@ -11,6 +11,7 @@ import { DayCard } from "./DayCard";
 import { DayEvents } from "./DayEvents";
 import { DayView } from "./DayView";
 import { TimerBanner } from "@/components/goals/TimerBanner";
+import { TodayGoals } from "@/components/goals/TodayGoals";
 import { TaskBoard } from "./TaskBoard";
 import { DeadlinesView } from "./DeadlinesView";
 import { DoneView } from "./DoneView";
@@ -20,7 +21,7 @@ import { useCalendarEvents, useDayTasks } from "./useDayTasks";
 type Mode = "day" | "week" | "month" | "deadlines" | "done";
 
 export function TodoScreen() {
-  const [mode, setMode] = useState<Mode>("day");
+  const [mode, setMode] = useState<Mode>("week");
   // Shows read-only events from the calendar feeds (see lib/calendar) in the day cards.
   const [calendarOn, setCalendarOn] = useStoredBoolean("planorama.calendarOn", false);
 
@@ -143,6 +144,12 @@ function WeekView({ calendarOn }: { calendarOn: boolean }) {
           <ChevronRight size={20} />
         </button>
       </div>
+
+      {weekOffset === 0 && (
+        <div className="mx-auto max-w-2xl">
+          <TodayGoals today={today} />
+        </div>
+      )}
 
       {tasks === null ? (
         <LoadingCards count={4} />

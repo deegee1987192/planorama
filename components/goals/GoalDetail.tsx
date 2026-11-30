@@ -15,6 +15,8 @@ import {
   deleteCheckpoint,
   getGoal,
   rescheduleCheckpoint,
+  restoreAction,
+  restoreCheckpoint,
   setCheckpointReached,
   updateAction,
   updateCheckpoint,
@@ -59,11 +61,27 @@ export function GoalDetail({ id }: { id: string }) {
 
   useSyncedLoad(load, [load]);
 
-  async function act(work: () => Promise<unknown>, message?: string, close = true) {
+  async function act(work: () => Promise<unknown>, message?: string, close = true, undo?: () => Promise<unknown>) {
     if (close) setSheet(null);
     try {
       await work();
-      if (message) toast.show({ message });
+      if (message)
+        toast.show({
+          message,
+          ...(undo
+            ? {
+                actionLabel: "Undo",
+                onAction: async () => {
+                  try {
+                    await undo();
+                  } catch (e) {
+                    toast.error("Couldn't undo", e);
+                  }
+                  await load();
+                },
+              }
+            : {}),
+        });
     } catch (e) {
       toast.error(e instanceof Error && e.message.includes("logged history") ? e.message : "Couldn't save", e);
     }
@@ -250,8 +268,8 @@ export function GoalDetail({ id }: { id: string }) {
               onDelete={
                 sheet.checkpoint
                   ? () => {
-                      if (window.confirm(`Delete the signpost "${sheet.checkpoint!.title}"?`))
-                        void act(() => deleteCheckpoint(sheet.checkpoint!), "Signpost deleted");
+                      const c = sheet.checkpoint!;
+                      void act(() => deleteCheckpoint(c), "Signpost deleted", true, () => restoreCheckpoint(c));
                     }
                   : undefined
               }
@@ -259,7 +277,10 @@ export function GoalDetail({ id }: { id: string }) {
             {sheet.checkpoint?.status === "done" && (
               <button
                 type="button"
-                onClick={() => act(() => setCheckpointReached(sheet.checkpoint!, false), "Marked not reached")}
+                onClick={() => {
+                  const c = sheet.checkpoint!;
+                  void act(() => setCheckpointReached(c, false), "Marked not reached", true, () => setCheckpointReached(c, true));
+                }}
                 className="btn mt-2 w-full text-ink-soft"
               >
                 Mark as not reached
@@ -282,7 +303,8 @@ export function GoalDetail({ id }: { id: string }) {
             onDelete={
               sheet.action
                 ? () => {
-                    if (window.confirm(`Delete the weekly step "${sheet.action!.name}"?`)) void act(() => deleteAction(sheet.action!.id), "Weekly step deleted");
+                    const a = sheet.action!;
+                    void act(() => deleteAction(a.id), "Weekly step deleted", true, () => restoreAction(a));
                   }
                 : undefined
             }

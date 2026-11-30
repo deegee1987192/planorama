@@ -2,22 +2,22 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { Pause, Settings2, Target } from "lucide-react";
+import { Flag, Pause, Settings2, Target } from "lucide-react";
 import { useApp, useSyncedLoad } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { EmptyState, LoadingCards, PageHeader, Segmented } from "@/components/ui";
 import { HeatMap } from "@/components/goals/HeatMap";
 import { TimerBanner } from "@/components/goals/TimerBanner";
-import { listGoals } from "@/lib/data/goals";
+import { activeCheckpoint, listGoals } from "@/lib/data/goals";
 import { listLogsBetween } from "@/lib/data/logs";
 import { getSettings } from "@/lib/data/settings";
-import { monthDay } from "@/lib/dates";
-import { goalProgress, monthRange, overallScore, stepLabel, weekRange, type GoalProgress } from "@/lib/goal-progress";
+import { daysBetween, monthDay } from "@/lib/dates";
+import { formatMinutes, goalProgress, leftLabel, monthRange, overallScore, weekRange, type GoalProgress } from "@/lib/goal-progress";
 import type { GoalLog, GoalWithParts } from "@/lib/types";
 
 type View = "week" | "month" | "year";
 
-/** Goals: progress bars per goal for this week, this month, or the whole year (signposts). */
+/** Goals: time done and time left (or days) per goal for this week or month, plus each goal's next signpost. */
 export default function GoalsPage() {
   const toast = useToast();
   const { today } = useApp();
@@ -49,26 +49,15 @@ export default function GoalsPage() {
 
   const progress = useMemo(() => {
     const map = new Map<string, GoalProgress>();
-    if (view === "year") return map;
-    for (const g of active) map.set(g.id, goalProgress(g, logs, view === "week" ? week : month, view));
+    const period = view === "month" ? "month" : "week";
+    for (const g of active) map.set(g.id, goalProgress(g, logs, period === "week" ? week : month, period));
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goals, logs, view, week, month]);
 
-  const summary = (() => {
-    if (view === "year") {
-      const all = active.flatMap((g) => g.checkpoints);
-      const reached = all.filter((c) => c.status === "done").length;
-      return { label: "Signposts reached", value: `${reached} of ${all.length}`, pct: all.length ? Math.round((reached / all.length) * 100) : 0, good: false };
-    }
-    const s = overallScore(Array.from(progress.values()));
-    return {
-      label: view === "week" ? "This week's score" : "This month so far",
-      value: `${s.pct}%`,
-      pct: s.pct,
-      good: view === "week" && s.pct >= goodPct,
-    };
-  })();
+  const score = overallScore(Array.from(progress.values()));
+  const allSignposts = active.flatMap((g) => g.checkpoints);
+  const reachedSignposts = allSignposts.filter((c) => c.status === "done").length;
 
   return (
     <>
@@ -85,7 +74,7 @@ export default function GoalsPage() {
         options={[
           { value: "week", label: "This week" },
           { value: "month", label: "This month" },
-          { value: "year", label: "Whole year" },
+          { value: "year", label: "Signposts" },
         ]}
         value={view}
         onChange={setView}
@@ -99,28 +88,41 @@ export default function GoalsPage() {
         <EmptyState icon={<Target size={32} />} title="Add your first goal" hint='Tap "Manage" to create one.' />
       ) : (
         <>
-          <div className="card mb-3 flex items-center justify-between gap-3 p-4">
-            <div>
-              <p className="text-xs font-bold text-ink-soft">{summary.label}</p>
-              <p className="text-[30px] font-extrabold leading-tight">{summary.value}</p>
+          {view === "year" ? (
+            <div className="card mb-3 p-4">
+              <p className="text-xs font-bold text-ink-soft">Signposts reached</p>
+              <p className="text-[28px] font-extrabold leading-tight">
+                {reachedSignposts} of {allSignposts.length}
+              </p>
             </div>
-            {summary.good ? (
-              <span className="rounded-full bg-[#E3F4F1] px-3 py-1.5 text-xs font-extrabold text-[#0F5E57]">Good week ({goodPct}%+)</span>
-            ) : view === "year" ? (
-              <span className="rounded-full bg-cream px-3 py-1.5 text-xs font-extrabold text-ink-soft">{summary.pct}%</span>
-            ) : null}
-          </div>
+          ) : (
+            <div className="card mb-3 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-ink-soft">Time on goals {view === "week" ? "this week" : "this month"}</p>
+                  <p className="text-[28px] font-extrabold leading-tight">{formatMinutes(score.time.done)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-extrabold text-[#8F2F12]">{leftLabel({ measure: "time", ...score.time })}</p>
+                  {view === "week" && score.pct >= goodPct && (
+                    <span className="mt-1 inline-block rounded-full bg-[#E3F4F1] px-2.5 py-1 text-xs font-extrabold text-[#0F5E57]">Good week</span>
+                  )}
+                </div>
+              </div>
+              <Bar pct={score.time.target ? score.time.done / score.time.target : 0} colour="#2A2320" />
+              <p className="mt-1.5 text-xs text-ink-soft">
+                Goal: {formatMinutes(score.time.target)}
+                {score.days.target > 0 && ` · Day habits: ${score.days.done} of ${score.days.target} days`}
+                {view === "week" && ` · Score ${score.pct}%`}
+              </p>
+            </div>
+          )}
 
           <ul className="card px-4 py-1" aria-label="Progress per goal">
             {active.map((g) => (
-              <GoalBar key={g.id} goal={g} view={view} progress={progress.get(g.id)} />
+              <GoalRow key={g.id} goal={g} view={view} today={today} progress={progress.get(g.id)} />
             ))}
           </ul>
-          <p className="mt-2 px-1 text-center text-xs text-ink-faint">
-            {view === "year"
-              ? "Signposts are the milestones on the way to each December result."
-              : "Bars show weekly steps done. Tap a goal to log, or to see its signposts."}
-          </p>
 
           {paused.length > 0 && (
             <section className="mt-4">
@@ -150,24 +152,40 @@ export default function GoalsPage() {
   );
 }
 
-function GoalBar({ goal, view, progress }: { goal: GoalWithParts; view: View; progress?: GoalProgress }) {
+function Bar({ pct, colour, thin }: { pct: number; colour: string; thin?: boolean }) {
+  const w = Math.round(Math.min(1, Math.max(0, pct)) * 100);
+  return (
+    <span className={`mt-1.5 block overflow-hidden rounded-full bg-[#F3E8DC] ${thin ? "h-1.5" : "h-2.5"}`} role="progressbar" aria-valuenow={w} aria-valuemin={0} aria-valuemax={100}>
+      <span className={`block rounded-full ${thin ? "h-1.5" : "h-2.5"}`} style={{ width: `${w}%`, backgroundColor: colour }} />
+    </span>
+  );
+}
+
+function GoalRow({ goal, view, today, progress }: { goal: GoalWithParts; view: View; today: string; progress?: GoalProgress }) {
+  const next = activeCheckpoint(goal.checkpoints);
+  const daysLeft = next ? daysBetween(today, next.due_date) : 0;
+  const total = goal.checkpoints.length;
+  const reached = goal.checkpoints.filter((c) => c.status === "done").length;
+
+  let headline = "";
+  let left = "";
   let fraction = 0;
-  let label = "";
-  let detail = "";
   if (view === "year") {
-    const total = goal.checkpoints.length;
-    const reached = goal.checkpoints.filter((c) => c.status === "done").length;
     fraction = total ? reached / total : 0;
-    label = total ? `${reached} of ${total} signposts` : "Habit";
-    const next = goal.checkpoints.find((c) => c.status !== "done");
-    detail = next ? `Next: ${next.title} · ${monthDay(next.due_date)}` : total ? "All signposts reached" : "No signposts, just weekly steps";
+    headline = total ? `${reached} of ${total} reached` : "No signposts";
   } else if (progress) {
     fraction = progress.fraction;
-    if (progress.steps.length === 1) label = stepLabel(progress.steps[0]);
-    else label = `${Math.round(fraction * 100)}%`;
-    detail = progress.steps.map((s) => `${s.action.name} ${stepLabel(s)}`).join(" · ") || "No weekly steps yet";
+    if (progress.time) {
+      headline = `${formatMinutes(progress.time.done)} of ${formatMinutes(progress.time.target)}`;
+      left = leftLabel({ measure: "time", ...progress.time });
+    }
+    if (progress.days) {
+      const d = `${progress.days.done} of ${progress.days.target} days`;
+      headline = headline ? `${headline} · ${d}` : d;
+      if (!progress.time) left = leftLabel({ measure: "days", ...progress.days });
+    }
+    if (!progress.steps.length) headline = "No weekly steps yet";
   }
-  const pct = Math.round(Math.min(1, fraction) * 100);
 
   return (
     <li className="border-b border-[#F0E3D6] last:border-b-0">
@@ -177,19 +195,23 @@ function GoalBar({ goal, view, progress }: { goal: GoalWithParts; view: View; pr
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: goal.colour }} aria-hidden="true" />
             <span className="truncate">{goal.name}</span>
           </span>
-          <span className="shrink-0 text-xs font-bold text-ink-soft">{label}</span>
+          <span className="shrink-0 text-xs font-bold text-ink-soft">{headline}</span>
         </span>
-        <span
-          className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-[#F3E8DC]"
-          role="progressbar"
-          aria-label={`${goal.name} progress`}
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <span className="block h-2.5 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: goal.colour }} />
+        <Bar pct={fraction} colour={goal.colour} />
+        {left && <span className={`mt-1 block text-xs font-bold ${left === "Done" ? "text-[#0F5E57]" : "text-[#8F2F12]"}`}>{left === "Done" ? "Done for the " + (view === "week" ? "week" : "month") : left}</span>}
+        <span className="mt-1 flex items-start gap-1.5 text-xs text-ink-soft">
+          <Flag size={12} className="mt-[2px] shrink-0" aria-hidden="true" />
+          {next ? (
+            <span className="min-w-0">
+              Next signpost: <span className="font-semibold text-ink">{next.title}</span> · {monthDay(next.due_date)}{" "}
+              <span className={daysLeft < 0 ? "font-bold text-danger-text" : daysLeft <= 7 ? "font-bold text-[#8F2F12]" : ""}>
+                ({daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : daysLeft === 0 ? "due today" : `${-daysLeft} day${daysLeft === -1 ? "" : "s"} over`})
+              </span>
+            </span>
+          ) : (
+            <span>{total ? "All signposts reached" : "No signposts, just weekly steps"}</span>
+          )}
         </span>
-        <span className="mt-1 block truncate text-xs text-ink-soft">{detail}</span>
       </Link>
     </li>
   );

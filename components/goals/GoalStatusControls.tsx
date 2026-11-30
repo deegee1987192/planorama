@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, Pause, Play } from "lucide-react";
 import { useToast } from "@/components/providers/ToastProvider";
-import { archiveGoal, pauseGoal, resumeGoal, unarchiveGoal } from "@/lib/data/goals";
+import { archiveGoal, pauseGoal, resumeGoal, unarchiveGoal, updateGoal } from "@/lib/data/goals";
 import { addDays, monthDay, todayISO } from "@/lib/dates";
 import type { GoalWithParts } from "@/lib/types";
 
@@ -14,10 +14,26 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
   const [until, setUntil] = useState(addDays(todayISO(), 14));
   const [busy, setBusy] = useState(false);
 
-  async function run(work: () => Promise<string>) {
+  async function run(work: () => Promise<string>, undo?: () => Promise<unknown>) {
     setBusy(true);
     try {
-      toast.show({ message: await work() });
+      const message = await work();
+      toast.show({
+        message,
+        ...(undo
+          ? {
+              actionLabel: "Undo",
+              onAction: async () => {
+                try {
+                  await undo();
+                } catch (e) {
+                  toast.error("Couldn't undo", e);
+                }
+                onChanged();
+              },
+            }
+          : {}),
+      });
       onChanged();
     } catch (e) {
       toast.error(e instanceof Error && !("code" in e) ? e.message : "Couldn't update the goal", e);
@@ -61,7 +77,7 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
             <button
               type="button"
               disabled={busy || !until || until <= todayISO()}
-              onClick={() => run(async () => (await pauseGoal(goal.id, until), `Paused until ${monthDay(until)}`))}
+              onClick={() => run(async () => (await pauseGoal(goal.id, until), `Paused until ${monthDay(until)}`), () => updateGoal(goal.id, { status: "active", paused_until: null, paused_at: null }))}
               className="btn flex-1 bg-ink text-white"
             >
               Pause
@@ -80,8 +96,8 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
         type="button"
         disabled={busy}
         onClick={() => {
-          if (!window.confirm(`Archive "${goal.name}"? It leaves Today, Goals and future weeks. Its history is kept and you can unarchive it.`)) return;
-          void run(async () => (await archiveGoal(goal), "Archived. Find it under Manage > Archived."));
+          const before = { status: goal.status, paused_until: goal.paused_until, paused_at: goal.paused_at };
+          void run(async () => (await archiveGoal(goal), `Archived "${goal.name}". Find it under Manage > Archived.`), () => updateGoal(goal.id, before));
         }}
         className="btn w-full text-ink-soft"
       >

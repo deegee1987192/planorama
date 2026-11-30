@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { todayISO } from "@/lib/dates";
 import { purgeOldDoneTasks } from "@/lib/data/tasks";
 import { resumeEndedPauses } from "@/lib/data/goals";
-import { ensureStartingData } from "@/lib/goal-seed";
+import { addStartingMinutes, ensureStartingData } from "@/lib/goal-seed";
 
 /**
  * Runs on app load (and when the app comes back to the foreground).
@@ -58,6 +58,7 @@ export async function runDailyRules(): Promise<void> {
   // A failure here must not stop the task rules above.
   try {
     await ensureStartingData();
+    await addStartingMinutes();
     await resumeEndedPauses(today);
   } catch (e) {
     console.error("Goal rules failed", e);
