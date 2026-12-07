@@ -21,6 +21,9 @@ import type { TaskSummary } from "@/lib/types";
 /** Droppable id for a whole day (a day card, or a square in the month grid). */
 export const dayDropId = (date: string) => `day:${date}`;
 
+/** The key used in place of a date for the Someday list (tasks with no day). */
+export const SOMEDAY = "someday";
+
 const DropTargetContext = createContext<string | null>(null);
 
 /** The day currently being dragged over, so it can highlight itself. */
@@ -60,16 +63,18 @@ export function TaskBoard({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const find = (id: string) => {
-    for (const list of byDay.values()) {
+  // Which list (a date, or SOMEDAY) holds a task, and the task itself.
+  const locate = (id: string): [string, TaskSummary] | undefined => {
+    for (const [key, list] of byDay) {
       const t = list.find((x) => x.id === id);
-      if (t) return t;
+      if (t) return [key, t];
     }
     return undefined;
   };
+  const find = (id: string) => locate(id)?.[1];
 
   const dateOf = (overId: string): string | null =>
-    overId.startsWith("day:") ? overId.slice(4) : find(overId)?.do_on ?? null;
+    overId.startsWith("day:") ? overId.slice(4) : locate(overId)?.[0] ?? null;
 
   function handleStart({ active }: DragStartEvent) {
     setActive(find(String(active.id)) ?? null);
@@ -82,14 +87,15 @@ export function TaskBoard({
   function handleEnd({ active: a, over }: DragEndEvent) {
     setActive(null);
     setOverDate(null);
-    const task = find(String(a.id));
-    if (!task || !over) return;
+    const found = locate(String(a.id));
+    if (!found || !over) return;
+    const [fromDate, task] = found;
     const overId = String(over.id);
     const toDate = dateOf(overId);
     if (!toDate) return;
     const overTaskId = overId.startsWith("day:") ? null : overId;
 
-    if (task.do_on === toDate) {
+    if (fromDate === toDate) {
       if (!overTaskId || overTaskId === task.id) return;
       const ids = (byDay.get(toDate) ?? []).map((t) => t.id);
       onReorder(toDate, arrayMove(ids, ids.indexOf(task.id), ids.indexOf(overTaskId)));

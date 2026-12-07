@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { ArrowRight, Inbox, ListTodo, NotebookPen, Plus, ShoppingBasket, Telescope, Trash2 } from "lucide-react";
+import { ArrowRight, Inbox, Lightbulb, ListTodo, NotebookPen, Plus, ShoppingBasket, Telescope, Trash2 } from "lucide-react";
 import { useApp, useSyncedLoad } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { EmptyState, LoadingCards, PageHeader, Sheet } from "@/components/ui";
@@ -40,7 +40,7 @@ export default function InboxPage() {
     setItems((prev) => prev?.filter((i) => i.id !== item.id) ?? null);
     try {
       await moveInboxItem(item, to);
-      toast.show({ message: `Moved to ${LABELS[to.kind]}` });
+      toast.show({ message: `Moved to ${to.kind === "todo" && to.doOn === null ? "Someday" : LABELS[to.kind]}` });
     } catch (e) {
       toast.error("Couldn't move item", e);
     }
@@ -154,6 +154,9 @@ function MoveOptions({ item, onMove }: { item: InboxItem; onMove: (to: InboxDest
         <>
           <p className="label">Which day?</p>
           <DayPicker today={today} onPick={(doOn) => onMove({ kind: "todo", doOn })} />
+          <button type="button" onClick={() => onMove({ kind: "todo", doOn: null })} className={`${option} mt-3 bg-cream text-todo-text`}>
+            <Lightbulb size={20} /> Someday <span className="text-sm font-medium text-ink-soft">(no day yet)</span>
+          </button>
         </>
       )}
 

@@ -27,6 +27,25 @@ export async function listTasksBetween(start: string, end: string): Promise<Task
   return sortSubtasks(data as TaskSummary[]);
 }
 
+/** Someday: tasks with no day yet (crossed-off ones stay until removed). */
+export async function listSomedayTasks(): Promise<TaskSummary[]> {
+  const { data, error } = await db()
+    .from("tasks")
+    .select(SUMMARY)
+    .is("cleared_at", null)
+    .is("do_on", null)
+    .order("sort_order")
+    .order("created_at");
+  if (error) throw error;
+  return sortSubtasks(data as TaskSummary[]);
+}
+
+/** Takes a task off its day and puts it in Someday, saving Someday's new order. */
+export async function moveTaskToSomeday(id: string, orderedIds: string[]): Promise<void> {
+  await updateTask(id, { do_on: null, carried_over: false, rolled_from: null });
+  await reorderTasks(orderedIds);
+}
+
 /** Crossed-off tasks you've removed from their day, most recently removed first. */
 export async function listDoneTasks(): Promise<TaskSummary[]> {
   const { data, error } = await db()

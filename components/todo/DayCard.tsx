@@ -115,7 +115,15 @@ export function TaskExtras({ task }: { task: TaskSummary }) {
   );
 }
 
-export function AddTaskRow({ date, onAdd }: { date: string; onAdd: (date: string, title: string) => Promise<void> }) {
+export function AddTaskRow({
+  date,
+  onAdd,
+  label = "Add task",
+}: {
+  date: string;
+  onAdd: (date: string, title: string) => Promise<void>;
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [saving, setSaving] = useState(false);
@@ -143,7 +151,7 @@ export function AddTaskRow({ date, onAdd }: { date: string; onAdd: (date: string
         onClick={() => setOpen(true)}
         className="flex min-h-[44px] w-full items-center gap-2 rounded-2xl px-3 text-sm font-semibold text-todo-text hover:bg-todo-soft/50"
       >
-        <Plus size={18} /> Add task
+        <Plus size={18} /> {label}
       </button>
     );
   }

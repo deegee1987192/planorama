@@ -142,7 +142,9 @@ export function useDayTasks(start: string, end: string) {
     setTasks((prev) => {
       if (!prev) return prev;
       const inRange = prev.some((t) => t.do_on === toDate) || (toDate >= start && toDate <= end);
-      return prev
+      // A task coming from Someday isn't in this list yet.
+      const list = prev.some((t) => t.id === task.id) ? prev : [...prev, task];
+      return list
         .filter((t) => inRange || t.id !== task.id)
         .map((t) => {
           if (t.id === task.id) return { ...t, do_on: toDate, carried_over: false, rolled_from: null, sort_order: orderedIds.indexOf(t.id) };
@@ -168,7 +170,12 @@ export function useDayTasks(start: string, end: string) {
     }
   }
 
-  return { tasks, byDay, crossedOff, load, toggle, togglePartial, clear, remove, reorder, move, add };
+  /** Takes a task out of this view without saving anything (it was moved to Someday). */
+  function forget(id: string) {
+    setTasks((prev) => prev?.filter((t) => t.id !== id) ?? null);
+  }
+
+  return { tasks, byDay, crossedOff, load, toggle, togglePartial, clear, remove, reorder, move, add, forget };
 }
 
 /** Read-only calendar feed events for a date range, when the calendar is switched on. */

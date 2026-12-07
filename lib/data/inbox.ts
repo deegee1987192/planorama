@@ -32,7 +32,7 @@ export async function deleteInboxItem(id: string): Promise<void> {
 
 /** Where an inbox item can be sent. Step 2's AI sorter produces the same shape. */
 export type InboxDestination =
-  | { kind: "todo"; doOn: string }
+  | { kind: "todo"; doOn: string | null } // null = Someday (no day yet)
   | { kind: "buy"; listId: string }
   | { kind: "research" }
   | { kind: "note" };
