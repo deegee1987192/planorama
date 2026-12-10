@@ -1,14 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Pause, Play } from "lucide-react";
+import { Archive, ArchiveRestore, Pause, Play, Trash2 } from "lucide-react";
 import { useToast } from "@/components/providers/ToastProvider";
-import { archiveGoal, pauseGoal, resumeGoal, unarchiveGoal, updateGoal } from "@/lib/data/goals";
+import { archiveGoal, deleteGoal, pauseGoal, restoreGoal, resumeGoal, unarchiveGoal, updateGoal } from "@/lib/data/goals";
 import { addDays, monthDay, todayISO } from "@/lib/dates";
 import type { GoalWithParts } from "@/lib/types";
 
-/** Pause until a date / Resume, and Archive / Unarchive, for one goal. */
-export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; onChanged: () => void }) {
+/** Pause until a date / Resume, Archive / Unarchive, and Delete, for one goal. */
+export function GoalStatusControls({
+  goal,
+  onChanged,
+  onDeleted,
+}: {
+  goal: GoalWithParts;
+  onChanged: () => void;
+  /** Called after a delete instead of onChanged (e.g. to leave the goal's own page). */
+  onDeleted?: () => void;
+}) {
   const toast = useToast();
   const [pausing, setPausing] = useState(false);
   const [until, setUntil] = useState(addDays(todayISO(), 14));
@@ -42,11 +51,45 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
     }
   }
 
+  async function remove() {
+    if (!window.confirm(`Delete "${goal.name}" for good, with all its signposts and logged time? You can undo for a few seconds.`)) return;
+    setBusy(true);
+    try {
+      const saved = await deleteGoal(goal);
+      toast.show({
+        message: `Deleted ${goal.name}`,
+        actionLabel: "Undo",
+        onAction: async () => {
+          try {
+            await restoreGoal(saved);
+          } catch (e) {
+            toast.error("Couldn't undo", e);
+          }
+          onChanged();
+        },
+      });
+      (onDeleted ?? onChanged)();
+    } catch (e) {
+      toast.error("Couldn't delete the goal", e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const deleteButton = (
+    <button type="button" disabled={busy} onClick={() => void remove()} className="btn w-full text-danger-text">
+      <Trash2 size={18} /> Delete goal
+    </button>
+  );
+
   if (goal.status === "archived") {
     return (
-      <button type="button" disabled={busy} onClick={() => run(async () => (await unarchiveGoal(goal.id), "Goal is back"))} className="btn w-full bg-white text-ink shadow-card">
-        <ArchiveRestore size={18} /> Unarchive
-      </button>
+      <div className="space-y-2">
+        <button type="button" disabled={busy} onClick={() => run(async () => (await unarchiveGoal(goal.id), "Goal is back"))} className="btn w-full bg-white text-ink shadow-card">
+          <ArchiveRestore size={18} /> Unarchive
+        </button>
+        {deleteButton}
+      </div>
     );
   }
 
@@ -103,6 +146,7 @@ export function GoalStatusControls({ goal, onChanged }: { goal: GoalWithParts; o
       >
         <Archive size={18} /> Archive
       </button>
+      {deleteButton}
     </div>
   );
 }

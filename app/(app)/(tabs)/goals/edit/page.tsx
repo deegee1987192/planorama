@@ -83,7 +83,7 @@ export default function EditGoalsPage() {
         <LoadingCards count={4} />
       ) : (
         <>
-          <p className="mb-2 px-1 text-xs text-ink-soft">Add, reorder, recolour, pause or archive goals here. Drag the dotted handle to reorder, tap a colour dot to recolour, or tap a goal to edit it.</p>
+          <p className="mb-2 px-1 text-xs text-ink-soft">Add, reorder, recolour, pause, archive or delete goals here. Drag the dotted handle to reorder, tap a colour dot to recolour, or tap a goal to edit it.</p>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={current.map((g) => g.id)} strategy={verticalListSortingStrategy}>
               <ul className="space-y-2">
@@ -108,7 +108,7 @@ export default function EditGoalsPage() {
                     <span className="h-4 w-4 shrink-0 rounded-full" style={{ backgroundColor: g.colour }} aria-hidden="true" />
                     <span className="min-w-0 flex-1 font-bold">{g.name}</span>
                     <button type="button" onClick={() => setSheet({ kind: "edit", goal: g })} className="btn min-h-[40px] bg-white px-3 text-ink shadow-card">
-                      Unarchive…
+                      Unarchive or delete…
                     </button>
                   </li>
                 ))}

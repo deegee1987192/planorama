@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Pause, Plus } from "lucide-react";
 import { useApp, useSyncedLoad } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -41,6 +42,7 @@ type SheetState =
 /** Goal detail: name, December result, checkpoints (with Reschedule) and actions. */
 export function GoalDetail({ id }: { id: string }) {
   const toast = useToast();
+  const router = useRouter();
   const { today } = useApp();
   const [goal, setGoal] = useState<GoalWithParts | null | undefined>(undefined);
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -244,6 +246,7 @@ export function GoalDetail({ id }: { id: string }) {
                   setSheet(null);
                   void load();
                 }}
+                onDeleted={() => router.push("/goals")}
               />
             </div>
           </div>
