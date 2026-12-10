@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarPlus, Check, Flag, Inbox, Minus, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
+import { CalendarCheck, Check, Flag, Inbox, Minus, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Sheet } from "@/components/ui";
@@ -11,12 +11,12 @@ import { createCheckpoint, logStepFor, setCheckpointReached } from "@/lib/data/g
 import { deleteLog, isFinished, logCheck, restoreLog, updateLog } from "@/lib/data/logs";
 import { createTask, deleteTask } from "@/lib/data/tasks";
 import { daysBetween, monthDay, relativeDayLabel } from "@/lib/dates";
-import { calendarLink, type GoalRings } from "@/lib/goal-rings";
+import type { GoalRings } from "@/lib/goal-rings";
 import type { Checkpoint, GoalLog, GoalWithParts } from "@/lib/types";
 
 const RECENT = 8;
 
-/** An opened goal: its signposts (reach, Someday, Calendar), recent time or counts to fix, Edit and Delete. */
+/** An opened goal: its signposts (reach, add to Someday or onto their due day), recent time or counts to fix, Edit and Delete. */
 export function GoalPanel({
   goal,
   rings,
@@ -112,14 +112,14 @@ export function GoalPanel({
               onReached={(reached) =>
                 run(() => setCheckpointReached(c, reached), reached ? `Reached: ${c.title}` : "Marked not reached", () => setCheckpointReached(c, !reached))
               }
-              onSomeday={() => {
+              onAdd={(doOn) => {
                 let id = "";
                 return run(
                   async () => {
-                    const t = await createTask({ title: `${goal.name}: ${c.title}`, do_on: null, deadline: c.due_date });
+                    const t = await createTask({ title: `${goal.name}: ${c.title}`, do_on: doOn, deadline: c.due_date });
                     id = t.id;
                   },
-                  "Added to Someday. Drag it onto a day in Week.",
+                  doOn ? `Added to To-Do on ${doOn === today ? "today" : monthDay(doOn)}` : "Added to Someday. Drag it onto a day in Week.",
                   () => deleteTask(id),
                 );
               }}
@@ -230,16 +230,19 @@ function SignpostRow({
   checkpoint: c,
   today,
   onReached,
-  onSomeday,
+  onAdd,
 }: {
   goal: GoalWithParts;
   checkpoint: Checkpoint;
   today: string;
   onReached: (reached: boolean) => void;
-  onSomeday: () => void;
+  /** Make a To-Do task: on this day, or Someday when null. */
+  onAdd: (doOn: string | null) => void;
 }) {
   const done = c.status === "done";
   const left = daysBetween(today, c.due_date);
+  // Overdue signposts go on today rather than a day that has passed.
+  const doOn = c.due_date < today ? today : c.due_date;
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line py-2">
       <button
@@ -271,17 +274,12 @@ function SignpostRow({
       </div>
       {!done && (
         <div className="ml-11 flex gap-1.5 sm:ml-0">
-          <button type="button" onClick={onSomeday} className="btn min-h-[36px] border border-line bg-white px-3 text-xs text-ink">
+          <button type="button" onClick={() => onAdd(doOn)} className="btn min-h-[36px] border border-line bg-white px-3 text-xs text-ink">
+            <CalendarCheck size={14} /> {doOn === today ? "Today" : `On ${monthDay(doOn)}`}
+          </button>
+          <button type="button" onClick={() => onAdd(null)} className="btn min-h-[36px] border border-line bg-white px-3 text-xs text-ink">
             <Inbox size={14} /> Someday
           </button>
-          <a
-            href={calendarLink(goal.name, c.title, monthDay(c.due_date))}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn min-h-[36px] border border-line bg-white px-3 text-xs text-ink"
-          >
-            <CalendarPlus size={14} /> Calendar
-          </a>
         </div>
       )}
     </li>

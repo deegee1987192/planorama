@@ -62,12 +62,3 @@ export function goalRings(goal: GoalWithParts, logs: GoalLog[], today: string): 
   return { measure, week: ring(sum(week), perWeek), month: ring(sum(month), monthTarget), total };
 }
 
-/** Google Calendar "new event" page with the signpost filled in; you pick the time and save. */
-export function calendarLink(goalName: string, title: string, dueDate: string): string {
-  const params = new URLSearchParams({
-    action: "TEMPLATE",
-    text: `${goalName}: ${title}`,
-    details: `Time for ${goalName}. Signpost due ${dueDate}.`,
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
