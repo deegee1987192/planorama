@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, Pause, Plus } from "lucide-react";
+import { Check, ChevronLeft, ClipboardPaste, Pause, Plus } from "lucide-react";
 import { useApp, useSyncedLoad } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { LoadingCards, Sheet } from "@/components/ui";
@@ -12,7 +12,9 @@ import {
   checkpointsToShift,
   createAction,
   createCheckpoint,
+  createCheckpoints,
   deleteAction,
+  deleteCheckpoints,
   deleteCheckpoint,
   getGoal,
   rescheduleCheckpoint,
@@ -31,12 +33,14 @@ import { StepLogger } from "./StepLogger";
 import { TimerBanner, useRunningTimer } from "./TimerBanner";
 import { ActionForm, CheckpointForm, GoalForm, actionSummary, tierLabel } from "./GoalForms";
 import { GoalStatusControls } from "./GoalStatusControls";
+import { PasteSignposts } from "./PasteSignposts";
 
 type SheetState =
   | { kind: "edit" }
   | { kind: "checkpoint"; checkpoint?: Checkpoint }
   | { kind: "action"; action?: GoalAction }
   | { kind: "reschedule"; checkpoint: Checkpoint }
+  | { kind: "paste" }
   | null;
 
 /** Goal detail: name, December result, checkpoints (with Reschedule) and actions. */
@@ -229,7 +233,10 @@ export function GoalDetail({ id }: { id: string }) {
         <button type="button" onClick={() => setSheet({ kind: "checkpoint" })} className="btn bg-white text-ink shadow-card">
           <Plus size={18} /> Add signpost
         </button>
-        <button type="button" onClick={() => setSheet({ kind: "action" })} className="btn bg-white text-ink shadow-card">
+        <button type="button" onClick={() => setSheet({ kind: "paste" })} className="btn bg-white text-ink shadow-card">
+          <ClipboardPaste size={18} /> Paste signposts
+        </button>
+        <button type="button" onClick={() => setSheet({ kind: "action" })} className="col-span-2 btn bg-white text-ink shadow-card">
           <Plus size={18} /> Add weekly step
         </button>
       </div>
@@ -250,6 +257,26 @@ export function GoalDetail({ id }: { id: string }) {
               />
             </div>
           </div>
+        )}
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "paste"} onClose={() => setSheet(null)} title="Paste signposts">
+        {sheet?.kind === "paste" && (
+          <PasteSignposts
+            goalName={g.name}
+            today={today}
+            onSave={(items) => {
+              let ids: string[] = [];
+              void act(
+                async () => {
+                  ids = await createCheckpoints(g.id, items.map((i) => ({ ...i, how_youll_know: "" })));
+                },
+                `Added ${items.length} signpost${items.length === 1 ? "" : "s"}`,
+                true,
+                () => deleteCheckpoints(g.id, ids),
+              );
+            }}
+          />
         )}
       </Sheet>
 

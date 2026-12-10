@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, Square } from "lucide-react";
+import { ChevronDown, Play, Square } from "lucide-react";
 import { formatElapsed } from "@/components/goals/TimerBanner";
 import { formatValue, type GoalRings } from "@/lib/goal-rings";
 import type { GoalWithParts } from "@/lib/types";
@@ -132,6 +132,11 @@ export function GoalRingCard({
           label={total.bySignposts ? `${total.done}/${total.target} signposts` : `Goal ${pct(total.fraction)}`}
         />
       </div>
+
+      <p className="mt-2 flex items-center justify-center gap-1 border-t border-line pt-1.5 text-[11px] font-bold text-ink-soft">
+        {open ? "Close" : `Signposts${goal.checkpoints.length ? ` (${goal.checkpoints.length})` : ""}`}
+        <ChevronDown size={13} className={open ? "rotate-180" : ""} aria-hidden="true" />
+      </p>
     </div>
   );
 }
