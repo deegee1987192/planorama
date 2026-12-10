@@ -1,131 +1,203 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Flag, Pause, Settings2, Target } from "lucide-react";
+import { Pause, Plus, Settings2, Target } from "lucide-react";
 import { useApp, useSyncedLoad } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
-import { EmptyState, LoadingCards, PageHeader, Segmented } from "@/components/ui";
+import { EmptyState, LoadingCards, PageHeader, Sheet } from "@/components/ui";
+import { GoalForm } from "@/components/goals/GoalForms";
+import { GoalPanel } from "@/components/goals/GoalPanel";
+import { GoalRingCard } from "@/components/goals/GoalRingCard";
 import { HeatMap } from "@/components/goals/HeatMap";
-import { TimerBanner } from "@/components/goals/TimerBanner";
-import { TodayGoals } from "@/components/goals/TodayGoals";
-import { activeCheckpoint, listGoals } from "@/lib/data/goals";
-import { listLogsBetween } from "@/lib/data/logs";
-import { getSettings } from "@/lib/data/settings";
-import { daysBetween, monthDay } from "@/lib/dates";
-import { formatMinutes, goalProgress, leftLabel, monthRange, overallScore, weekRange, type GoalProgress } from "@/lib/goal-progress";
+import { useRunningTimer } from "@/components/goals/TimerBanner";
+import { createGoal, deleteGoal, listGoals, logStepFor, restoreGoal, updateGoal } from "@/lib/data/goals";
+import { deleteLog, listLogsForActions, logCheck, startTimer, stopTimer } from "@/lib/data/logs";
+import { monthDay } from "@/lib/dates";
+import { formatMinutes } from "@/lib/goal-progress";
+import { goalMeasure, goalRings, weeklyTarget, type GoalRings } from "@/lib/goal-rings";
 import type { GoalLog, GoalWithParts } from "@/lib/types";
 
-type View = "week" | "month" | "year";
+type SheetState = { kind: "new" } | { kind: "edit"; goal: GoalWithParts } | null;
 
-/** Goals: time done and time left (or days) per goal for this week or month, plus each goal's next signpost. */
+/** Goals: a ring card per goal (week, month, whole goal) with a timer or +1; tap one to see its signposts and entries. */
 export default function GoalsPage() {
   const toast = useToast();
-  const { today } = useApp();
-  const [view, setView] = useState<View>("week");
+  const { today, refreshData } = useApp();
   const [goals, setGoals] = useState<GoalWithParts[] | null>(null);
   const [logs, setLogs] = useState<GoalLog[]>([]);
-  const [goodPct, setGoodPct] = useState(80);
+  const [open, setOpen] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const { timer, reload: reloadTimer } = useRunningTimer();
+  const [now, setNow] = useState(() => Date.now());
 
-  const week = useMemo(() => weekRange(today), [today]);
-  const month = useMemo(() => monthRange(today), [today]);
+  useEffect(() => {
+    if (!timer) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [timer]);
 
   const load = useCallback(async () => {
     try {
-      const start = week.start < month.start ? week.start : month.start;
-      const end = week.end > month.end ? week.end : month.end;
-      const [g, l, s] = await Promise.all([listGoals(), listLogsBetween(start, end), getSettings()]);
-      setGoals(g.filter((x) => x.status !== "archived"));
+      const g = (await listGoals()).filter((x) => x.status !== "archived");
+      const l = await listLogsForActions(g.flatMap((x) => x.goal_actions.map((a) => a.id)));
+      setGoals(g);
       setLogs(l);
-      setGoodPct(s.good_week_pct);
     } catch (e) {
       toast.error("Couldn't load goals", e);
     }
-  }, [toast, week, month]);
+  }, [toast]);
 
   useSyncedLoad(load, [load]);
 
   const active = (goals ?? []).filter((g) => g.status === "active");
   const paused = (goals ?? []).filter((g) => g.status === "paused");
 
-  const progress = useMemo(() => {
-    const map = new Map<string, GoalProgress>();
-    const period = view === "month" ? "month" : "week";
-    for (const g of active) map.set(g.id, goalProgress(g, logs, period === "week" ? week : month, period));
+  const rings = useMemo(() => {
+    const map = new Map<string, GoalRings>();
+    for (const g of goals ?? []) map.set(g.id, goalRings(g, logs, today));
     return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goals, logs, view, week, month]);
+  }, [goals, logs, today]);
 
-  const score = overallScore(Array.from(progress.values()));
-  const allSignposts = active.flatMap((g) => g.checkpoints);
-  const reachedSignposts = allSignposts.filter((c) => c.status === "done").length;
+  const timerGoalId = timer ? (goals ?? []).find((g) => g.goal_actions.some((a) => a.id === timer.goal_action_id))?.id ?? null : null;
+  const elapsed = timer?.started_at ? Math.max(0, now - Date.parse(timer.started_at)) : 0;
+
+  async function refresh() {
+    await Promise.all([load(), reloadTimer()]);
+    refreshData();
+  }
+
+  /** Play/Stop on a time goal, +1 on a count goal. */
+  async function logOn(goal: GoalWithParts) {
+    const measure = goalMeasure(goal);
+    setBusy(goal.id);
+    try {
+      if (measure === "count") {
+        const step = await logStepFor(goal, measure);
+        const log = await logCheck(step.id, today);
+        toast.show({
+          message: `+1 ${goal.name}`,
+          actionLabel: "Undo",
+          onAction: async () => {
+            try {
+              await deleteLog(log.id);
+            } catch (e) {
+              toast.error("Couldn't undo", e);
+            }
+            await refresh();
+          },
+        });
+      } else if (timer && timerGoalId === goal.id) {
+        const minutes = Math.max(1, Math.round(elapsed / 60000));
+        await stopTimer(timer, minutes, null);
+        toast.show({ message: `Logged ${formatMinutes(minutes)} of ${goal.name}. Open the goal to change it.` });
+      } else {
+        let note = "";
+        if (timer?.started_at) {
+          // One timer at a time: log the one that's running, then start this one.
+          const minutes = Math.max(1, Math.round(elapsed / 60000));
+          await stopTimer(timer, minutes, null);
+          note = ` (logged ${formatMinutes(minutes)} of ${timer.goal_actions.goals.name})`;
+        }
+        const step = await logStepFor(goal, measure);
+        await startTimer(step.id);
+        setNow(Date.now());
+        toast.show({ message: `Timer started: ${goal.name}${note}` });
+      }
+    } catch (e) {
+      toast.error(e instanceof Error && e.message.startsWith("A timer") ? e.message : "Couldn't log it", e);
+    } finally {
+      setBusy(null);
+    }
+    await refresh();
+  }
+
+  async function remove(goal: GoalWithParts) {
+    if (!window.confirm(`Delete "${goal.name}" with all its signposts and logged time? You can undo for a few seconds.`)) return;
+    setOpen(null);
+    try {
+      const saved = await deleteGoal(goal);
+      toast.show({
+        message: `Deleted ${goal.name}`,
+        actionLabel: "Undo",
+        onAction: async () => {
+          try {
+            await restoreGoal(saved);
+          } catch (e) {
+            toast.error("Couldn't undo", e);
+          }
+          await refresh();
+        },
+      });
+    } catch (e) {
+      toast.error("Couldn't delete the goal", e);
+    }
+    await refresh();
+  }
+
+  async function save(work: () => Promise<unknown>, message: string) {
+    setSheet(null);
+    try {
+      await work();
+      toast.show({ message });
+    } catch (e) {
+      const missing = e && typeof e === "object" && "message" in e && /measure|weekly_target|total_target/.test(String((e as { message: unknown }).message));
+      toast.error(missing ? "Run migration 007 in Supabase first" : "Couldn't save", e);
+    }
+    await refresh();
+  }
 
   return (
     <>
       <PageHeader title="Goals" colorClass="text-goals-text">
-        <Link href="/goals/edit" className="btn bg-white px-4 text-ink shadow-card">
-          <Settings2 size={16} /> Manage
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/goals/edit" aria-label="Manage goals" className="icon-btn bg-white text-ink shadow-card">
+            <Settings2 size={18} />
+          </Link>
+          <button type="button" onClick={() => setSheet({ kind: "new" })} className="btn bg-ink px-4 text-white">
+            <Plus size={16} /> New goal
+          </button>
+        </div>
       </PageHeader>
-
-      <TimerBanner />
-
-      <TodayGoals today={today} />
-
-      <Segmented<View>
-        label="Show progress for"
-        options={[
-          { value: "week", label: "This week" },
-          { value: "month", label: "This month" },
-          { value: "year", label: "Signposts" },
-        ]}
-        value={view}
-        onChange={setView}
-        activeClass="bg-ink text-white shadow-card"
-        className="mb-3"
-      />
 
       {goals === null ? (
         <LoadingCards count={4} />
       ) : goals.length === 0 ? (
-        <EmptyState icon={<Target size={32} />} title="Add your first goal" hint='Tap "Manage" to create one.' />
+        <EmptyState icon={<Target size={32} />} title="Add your first goal" hint='Tap "New goal" to create one.' />
       ) : (
         <>
-          {view === "year" ? (
-            <div className="card mb-3 p-4">
-              <p className="text-xs font-bold text-ink-soft">Signposts reached</p>
-              <p className="text-[28px] font-extrabold leading-tight">
-                {reachedSignposts} of {allSignposts.length}
-              </p>
-            </div>
-          ) : (
-            <div className="card mb-3 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-ink-soft">Time on goals {view === "week" ? "this week" : "this month"}</p>
-                  <p className="text-[28px] font-extrabold leading-tight">{formatMinutes(score.time.done)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-extrabold text-[#8F2F12]">{leftLabel({ measure: "time", ...score.time })}</p>
-                  {view === "week" && score.pct >= goodPct && (
-                    <span className="mt-1 inline-block rounded-full bg-[#E3F4F1] px-2.5 py-1 text-xs font-extrabold text-[#0F5E57]">Good week</span>
+          <div className="grid grid-flow-row-dense grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {active.map((g) => {
+              const r = rings.get(g.id)!;
+              return (
+                <Fragment key={g.id}>
+                  <GoalRingCard
+                    goal={g}
+                    rings={r}
+                    open={open === g.id}
+                    runningMs={timerGoalId === g.id && r.measure === "time" ? elapsed : null}
+                    busy={busy === g.id}
+                    onToggle={() => setOpen(open === g.id ? null : g.id)}
+                    onLog={() => void logOn(g)}
+                  />
+                  {open === g.id && (
+                    <div className="col-span-full">
+                      <GoalPanel
+                        goal={g}
+                        rings={r}
+                        logs={logs}
+                        today={today}
+                        onChanged={refresh}
+                        onEdit={() => setSheet({ kind: "edit", goal: g })}
+                        onDelete={() => void remove(g)}
+                      />
+                    </div>
                   )}
-                </div>
-              </div>
-              <Bar pct={score.time.target ? score.time.done / score.time.target : 0} colour="#2A2320" />
-              <p className="mt-1.5 text-xs text-ink-soft">
-                Goal: {formatMinutes(score.time.target)}
-                {score.days.target > 0 && ` · Day habits: ${score.days.done} of ${score.days.target} days`}
-                {view === "week" && ` · Score ${score.pct}%`}
-              </p>
-            </div>
-          )}
-
-          <ul className="card px-4 py-1" aria-label="Progress per goal">
-            {active.map((g) => (
-              <GoalRow key={g.id} goal={g} view={view} today={today} progress={progress.get(g.id)} />
-            ))}
-          </ul>
+                </Fragment>
+              );
+            })}
+          </div>
 
           {paused.length > 0 && (
             <section className="mt-4">
@@ -151,71 +223,30 @@ export default function GoalsPage() {
           </div>
         </>
       )}
+
+      <Sheet open={sheet?.kind === "new"} onClose={() => setSheet(null)} title="New goal">
+        {sheet?.kind === "new" && (
+          <GoalForm
+            submitLabel="Create goal"
+            onSave={(values) =>
+              save(async () => {
+                const g = await createGoal(values, goals?.length ?? 0);
+                setOpen(g.id);
+              }, "Goal created. Add signposts below it.")
+            }
+          />
+        )}
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "edit"} onClose={() => setSheet(null)} title={sheet?.kind === "edit" ? sheet.goal.name : "Edit goal"}>
+        {sheet?.kind === "edit" && (
+          <GoalForm
+            initial={{ ...sheet.goal, measure: goalMeasure(sheet.goal), weekly_target: weeklyTarget(sheet.goal) || null }}
+            submitLabel="Save"
+            onSave={(values) => save(() => updateGoal(sheet.goal.id, values), "Saved")}
+          />
+        )}
+      </Sheet>
     </>
-  );
-}
-
-function Bar({ pct, colour, thin }: { pct: number; colour: string; thin?: boolean }) {
-  const w = Math.round(Math.min(1, Math.max(0, pct)) * 100);
-  return (
-    <span className={`mt-1.5 block overflow-hidden rounded-full bg-[#F3E8DC] ${thin ? "h-1.5" : "h-2.5"}`} role="progressbar" aria-valuenow={w} aria-valuemin={0} aria-valuemax={100}>
-      <span className={`block rounded-full ${thin ? "h-1.5" : "h-2.5"}`} style={{ width: `${w}%`, backgroundColor: colour }} />
-    </span>
-  );
-}
-
-function GoalRow({ goal, view, today, progress }: { goal: GoalWithParts; view: View; today: string; progress?: GoalProgress }) {
-  const next = activeCheckpoint(goal.checkpoints);
-  const daysLeft = next ? daysBetween(today, next.due_date) : 0;
-  const total = goal.checkpoints.length;
-  const reached = goal.checkpoints.filter((c) => c.status === "done").length;
-
-  let headline = "";
-  let left = "";
-  let fraction = 0;
-  if (view === "year") {
-    fraction = total ? reached / total : 0;
-    headline = total ? `${reached} of ${total} reached` : "No signposts";
-  } else if (progress) {
-    fraction = progress.fraction;
-    if (progress.time) {
-      headline = `${formatMinutes(progress.time.done)} of ${formatMinutes(progress.time.target)}`;
-      left = leftLabel({ measure: "time", ...progress.time });
-    }
-    if (progress.days) {
-      const d = `${progress.days.done} of ${progress.days.target} days`;
-      headline = headline ? `${headline} · ${d}` : d;
-      if (!progress.time) left = leftLabel({ measure: "days", ...progress.days });
-    }
-    if (!progress.steps.length) headline = "No weekly steps yet";
-  }
-
-  return (
-    <li className="border-b border-[#F0E3D6] last:border-b-0">
-      <Link href={`/goals/${goal.id}`} className="block py-3">
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="flex min-w-0 items-center gap-2 text-[15px] font-extrabold">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: goal.colour }} aria-hidden="true" />
-            <span className="truncate">{goal.name}</span>
-          </span>
-          <span className="shrink-0 text-xs font-bold text-ink-soft">{headline}</span>
-        </span>
-        <Bar pct={fraction} colour={goal.colour} />
-        {left && <span className={`mt-1 block text-xs font-bold ${left === "Done" ? "text-[#0F5E57]" : "text-[#8F2F12]"}`}>{left === "Done" ? "Done for the " + (view === "week" ? "week" : "month") : left}</span>}
-        <span className="mt-1 flex items-start gap-1.5 text-xs text-ink-soft">
-          <Flag size={12} className="mt-[2px] shrink-0" aria-hidden="true" />
-          {next ? (
-            <span className="min-w-0">
-              Next signpost: <span className="font-semibold text-ink">{next.title}</span> · {monthDay(next.due_date)}{" "}
-              <span className={daysLeft < 0 ? "font-bold text-danger-text" : daysLeft <= 7 ? "font-bold text-[#8F2F12]" : ""}>
-                ({daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : daysLeft === 0 ? "due today" : `${-daysLeft} day${daysLeft === -1 ? "" : "s"} over`})
-              </span>
-            </span>
-          ) : (
-            <span>{total ? "All signposts reached" : "No signposts, just weekly steps"}</span>
-          )}
-        </span>
-      </Link>
-    </li>
   );
 }

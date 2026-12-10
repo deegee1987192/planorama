@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, daysBetween, todayISO } from "@/lib/dates";
-import type { Checkpoint, CheckpointStatus, Goal, GoalAction, GoalWithParts } from "@/lib/types";
+import type { Checkpoint, CheckpointStatus, Goal, GoalAction, GoalLog, GoalMeasure, GoalWithParts } from "@/lib/types";
 
 const db = () => getSupabase();
 
@@ -27,7 +27,7 @@ export async function getGoal(id: string): Promise<GoalWithParts | null> {
   return data ? tidy(data as GoalWithParts) : null;
 }
 
-export type GoalInput = Pick<Goal, "name" | "result" | "tier" | "colour" | "start_date">;
+export type GoalInput = Pick<Goal, "name" | "result" | "tier" | "colour" | "start_date" | "measure" | "weekly_target" | "total_target">;
 
 export async function createGoal(input: GoalInput, sortOrder: number): Promise<Goal> {
   const { data, error } = await db()
@@ -99,6 +99,82 @@ export async function resumeEndedPauses(today = todayISO()): Promise<void> {
     .lte("paused_until", today);
   if (error) throw error;
   for (const g of (data as GoalWithParts[]).map(tidy)) await resumeGoal(g, g.paused_until ?? today);
+}
+
+/** Everything a deleted goal had, so Undo can put it back exactly. */
+export interface DeletedGoal {
+  goal: Record<string, unknown>;
+  checkpoints: Checkpoint[];
+  actions: GoalAction[];
+  scheduled: Record<string, unknown>[];
+  logs: GoalLog[];
+}
+
+/** Deletes a goal for good: its logs, scheduled steps, steps and signposts go too. Returns them for Undo. */
+export async function deleteGoal(goal: GoalWithParts): Promise<DeletedGoal> {
+  const actionIds = goal.goal_actions.map((a) => a.id);
+  let logs: GoalLog[] = [];
+  let scheduled: Record<string, unknown>[] = [];
+  if (actionIds.length) {
+    const [l, s] = await Promise.all([
+      db().from("logs").select("*").in("goal_action_id", actionIds),
+      db().from("scheduled_actions").select("*").in("goal_action_id", actionIds),
+    ]);
+    if (l.error) throw l.error;
+    if (s.error) throw s.error;
+    logs = l.data as GoalLog[];
+    scheduled = s.data as Record<string, unknown>[];
+    // Logs block deleting their step, so they go first.
+    const { error } = await db().from("logs").delete().in("goal_action_id", actionIds);
+    if (error) throw error;
+  }
+  const { error } = await db().from("goals").delete().eq("id", goal.id);
+  if (error) throw error;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { checkpoints, goal_actions, ...row } = goal;
+  return { goal: row, checkpoints, actions: goal_actions, scheduled, logs };
+}
+
+/** Undo for deleteGoal. */
+export async function restoreGoal(d: DeletedGoal): Promise<void> {
+  const steps: [string, unknown[]][] = [
+    ["goals", [d.goal]],
+    ["goal_actions", d.actions],
+    ["checkpoints", d.checkpoints],
+    ["scheduled_actions", d.scheduled],
+    ["logs", d.logs],
+  ];
+  for (const [table, rows] of steps) {
+    if (!rows.length) continue;
+    const { error } = await db().from(table).insert(rows);
+    if (error) throw error;
+  }
+}
+
+/**
+ * The step a goal's ring card logs to: its first weekly step, or a new one
+ * named after the goal when it has none yet.
+ */
+export async function logStepFor(goal: GoalWithParts, measure: GoalMeasure): Promise<GoalAction> {
+  if (goal.goal_actions.length) return goal.goal_actions[0];
+  const { data, error } = await db()
+    .from("goal_actions")
+    .insert({
+      goal_id: goal.id,
+      name: goal.name,
+      per_week: null,
+      hours_per_week: null,
+      track_by: measure === "time" ? "timer" : "check",
+      unit: "",
+      preferred_days: [],
+      preferred_time: null,
+      sort_order: 0,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  goal.goal_actions.push(data as GoalAction);
+  return data as GoalAction;
 }
 
 // ---- Checkpoints ------------------------------------------------------------

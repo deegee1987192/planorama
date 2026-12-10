@@ -99,6 +99,8 @@ export type GoalTier = "big_goal" | "give_back" | "social" | "foundation";
 export type GoalStatus = "active" | "paused" | "archived";
 export type CheckpointStatus = "upcoming" | "active" | "done";
 export type TrackBy = "check" | "timer" | "number";
+/** How a goal is measured on its ring card: minutes, or a count of times. */
+export type GoalMeasure = "time" | "count";
 
 export interface Goal {
   id: string;
@@ -114,6 +116,12 @@ export interface Goal {
   start_date: string | null;
   sort_order: number;
   created_at: string;
+  /** Migration 007. Null = worked out from the goal's weekly steps. */
+  measure?: GoalMeasure | null;
+  /** Minutes (time) or times (count) a week. */
+  weekly_target?: number | null;
+  /** Minutes or times for the whole goal. Null = signposts drive the inner ring. */
+  total_target?: number | null;
 }
 
 export interface Checkpoint {

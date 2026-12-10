@@ -14,6 +14,26 @@ export async function listLogsBetween(start: string, end: string): Promise<GoalL
   return data as GoalLog[];
 }
 
+/** Every log for these steps, all time (for a goal's overall ring). */
+export async function listLogsForActions(actionIds: string[]): Promise<GoalLog[]> {
+  if (!actionIds.length) return [];
+  const { data, error } = await db().from("logs").select("*").in("goal_action_id", actionIds).order("date").order("created_at");
+  if (error) throw error;
+  return data as GoalLog[];
+}
+
+/** Change a logged entry (minutes, date). */
+export async function updateLog(id: string, patch: Partial<Pick<GoalLog, "minutes" | "amount" | "date">>): Promise<void> {
+  const { error } = await db().from("logs").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+/** Puts back a deleted log exactly as it was (for Undo). */
+export async function restoreLog(log: GoalLog): Promise<void> {
+  const { error } = await db().from("logs").insert(log);
+  if (error) throw error;
+}
+
 /** The one running timer, if any (it lives in the database, so every device sees it). */
 export async function getRunningTimer(): Promise<RunningTimer | null> {
   const { data, error } = await db()

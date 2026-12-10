@@ -5,7 +5,7 @@ import { Check, Trash2 } from "lucide-react";
 import { Segmented } from "@/components/ui";
 import { GOAL_COLOURS } from "@/lib/goal-colours";
 import type { ActionInput, CheckpointInput, GoalInput } from "@/lib/data/goals";
-import type { Checkpoint, GoalAction, GoalTier, TrackBy } from "@/lib/types";
+import type { Checkpoint, GoalAction, GoalMeasure, GoalTier, TrackBy } from "@/lib/types";
 
 export const TIERS: { value: GoalTier; label: string }[] = [
   { value: "big_goal", label: "Big goal" },
@@ -85,12 +85,32 @@ export function GoalForm({
   const [colour, setColour] = useState(initial?.colour ?? GOAL_COLOURS[0].hex);
   const [tier, setTier] = useState<GoalTier>(initial?.tier ?? "big_goal");
   const [startDate, setStartDate] = useState(initial?.start_date ?? "");
+  const [measure, setMeasure] = useState<GoalMeasure>(initial?.measure ?? "time");
+  // Time targets are typed in hours, stored in minutes.
+  const toField = (v: number | null | undefined, m: GoalMeasure) => (v ? String(m === "time" ? Math.round((Number(v) / 60) * 100) / 100 : Number(v)) : "");
+  const [weekly, setWeekly] = useState(toField(initial?.weekly_target, initial?.measure ?? "time"));
+  const [total, setTotal] = useState(toField(initial?.total_target, initial?.measure ?? "time"));
+  const toStored = (s: string) => {
+    const n = Number(s);
+    if (!s.trim() || !Number.isFinite(n) || n <= 0) return null;
+    return measure === "time" ? Math.round(n * 60) : Math.round(n);
+  };
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim()) onSave({ name: name.trim(), result: result.trim(), colour, tier, start_date: startDate || null });
+        if (name.trim())
+          onSave({
+            name: name.trim(),
+            result: result.trim(),
+            colour,
+            tier,
+            start_date: startDate || null,
+            measure,
+            weekly_target: toStored(weekly),
+            total_target: toStored(total),
+          });
       }}
       className="space-y-4"
     >
@@ -100,6 +120,30 @@ export function GoalForm({
       <Field label="December result" htmlFor="goal-result" hint="What done looks like by the end of the year.">
         <input id="goal-result" value={result} onChange={(e) => setResult(e.target.value)} placeholder="e.g. Finish 21.1 km" className="field" />
       </Field>
+      <Field label="Measure it by">
+        <Segmented<GoalMeasure>
+          label="Measure it by"
+          options={[
+            { value: "time", label: "Time" },
+            { value: "count", label: "Count" },
+          ]}
+          value={measure}
+          onChange={setMeasure}
+          activeClass="bg-ink text-white shadow-card"
+        />
+        <p className="mt-1 text-xs text-ink-soft">
+          {measure === "time" ? "Start and stop a timer; the rings fill with hours." : "Tap +1 each time you do it; the rings fill with the count."}
+        </p>
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={measure === "time" ? "Hours a week" : "Times a week"} htmlFor="goal-weekly">
+          <input id="goal-weekly" type="number" inputMode="decimal" min={0} step={measure === "time" ? 0.25 : 1} value={weekly} onChange={(e) => setWeekly(e.target.value)} placeholder={measure === "time" ? "e.g. 3" : "e.g. 5"} className="field text-center" />
+        </Field>
+        <Field label={measure === "time" ? "Total hours" : "Total times"} htmlFor="goal-total">
+          <input id="goal-total" type="number" inputMode="decimal" min={0} step={measure === "time" ? 0.5 : 1} value={total} onChange={(e) => setTotal(e.target.value)} placeholder="Optional" className="field text-center" />
+        </Field>
+        <p className="col-span-2 -mt-1 text-xs text-ink-soft">Outer ring: this week. Middle: this month. Inner: the total (or signposts reached if you leave it empty).</p>
+      </div>
       <Field label="Colour">
         <ColourChoice value={colour} onChange={setColour} />
       </Field>
