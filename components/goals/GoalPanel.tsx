@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, Check, Flag, Inbox, Minus, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
+import { CalendarCheck, Check, ClipboardPaste, Flag, Inbox, Minus, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Sheet } from "@/components/ui";
 import { CheckpointForm } from "@/components/goals/GoalForms";
-import { createCheckpoint, logStepFor, setCheckpointReached } from "@/lib/data/goals";
+import { PasteSignposts } from "@/components/goals/PasteSignposts";
+import { createCheckpoint, createCheckpoints, deleteCheckpoints, logStepFor, setCheckpointReached } from "@/lib/data/goals";
 import { deleteLog, isFinished, logCheck, restoreLog, updateLog } from "@/lib/data/logs";
 import { createTask, deleteTask } from "@/lib/data/tasks";
 import { daysBetween, monthDay, relativeDayLabel } from "@/lib/dates";
@@ -38,6 +39,7 @@ export function GoalPanel({
   const toast = useToast();
   const { refreshData } = useApp();
   const [addingSignpost, setAddingSignpost] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const [adding, setAdding] = useState(false);
   const measure = rings.measure;
 
@@ -95,12 +97,17 @@ export function GoalPanel({
       {/* Signposts */}
       <div className="mt-4 flex items-center justify-between">
         <h3 className="text-xs font-extrabold uppercase tracking-wide text-ink-soft">Signposts</h3>
-        <button type="button" onClick={() => setAddingSignpost(true)} className="btn min-h-[34px] px-2 text-xs text-ink-soft">
-          <Plus size={14} /> Add
-        </button>
+        <div className="flex">
+          <button type="button" onClick={() => setPasting(true)} className="btn min-h-[34px] px-2 text-xs text-ink-soft">
+            <ClipboardPaste size={14} /> Paste list
+          </button>
+          <button type="button" onClick={() => setAddingSignpost(true)} className="btn min-h-[34px] px-2 text-xs text-ink-soft">
+            <Plus size={14} /> Add
+          </button>
+        </div>
       </div>
       {goal.checkpoints.length === 0 ? (
-        <p className="py-2 text-sm text-ink-soft">No signposts yet.</p>
+        <p className="py-2 text-sm text-ink-soft">No signposts yet. Add them one by one, or paste a list from an AI chat.</p>
       ) : (
         <ul>
           {goal.checkpoints.map((c) => (
@@ -189,6 +196,26 @@ export function GoalPanel({
             onSave={(values) => {
               setAddingSignpost(false);
               void run(() => createCheckpoint(goal.id, values), "Signpost added");
+            }}
+          />
+        )}
+      </Sheet>
+
+      <Sheet open={pasting} onClose={() => setPasting(false)} title="Paste signposts">
+        {pasting && (
+          <PasteSignposts
+            goalName={goal.name}
+            today={today}
+            onSave={(items) => {
+              setPasting(false);
+              let ids: string[] = [];
+              void run(
+                async () => {
+                  ids = await createCheckpoints(goal.id, items.map((i) => ({ ...i, how_youll_know: "" })));
+                },
+                `Added ${items.length} signpost${items.length === 1 ? "" : "s"}`,
+                () => deleteCheckpoints(goal.id, ids),
+              );
             }}
           />
         )}

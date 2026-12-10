@@ -233,6 +233,26 @@ export async function createCheckpoint(goalId: string, input: CheckpointInput): 
   await syncCheckpointStatuses(goalId);
 }
 
+/** Adds several signposts at once (Paste signposts). Returns their ids for Undo. */
+export async function createCheckpoints(goalId: string, inputs: CheckpointInput[]): Promise<string[]> {
+  if (!inputs.length) return [];
+  const { data, error } = await db()
+    .from("checkpoints")
+    .insert(inputs.map((i) => ({ goal_id: goalId, ...i })))
+    .select("id");
+  if (error) throw error;
+  await syncCheckpointStatuses(goalId);
+  return (data as { id: string }[]).map((r) => r.id);
+}
+
+/** Undo for createCheckpoints. */
+export async function deleteCheckpoints(goalId: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const { error } = await db().from("checkpoints").delete().in("id", ids);
+  if (error) throw error;
+  await syncCheckpointStatuses(goalId);
+}
+
 export async function updateCheckpoint(checkpoint: Checkpoint, patch: Partial<Checkpoint>): Promise<void> {
   const { error } = await db().from("checkpoints").update(patch).eq("id", checkpoint.id);
   if (error) throw error;
