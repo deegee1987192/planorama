@@ -179,3 +179,49 @@ export interface AppSettings {
   good_week_pct: number;
   week_starts: "monday" | "sunday";
 }
+
+/** What you entered for one part of a workout (migration 008, exercise_logs.entries). */
+export interface ExerciseSet {
+  /** Weight (lb) or Maxpro dial. */
+  w?: number | null;
+  r?: number | null;
+}
+
+export interface ExercisePartEntry {
+  /** The part's compare key and detail when it was logged (so Last/Best still work if the plan changes). */
+  k: string;
+  d: string;
+  kind: string;
+  minutes?: number | null;
+  miles?: number | null;
+  cal?: number | null;
+  sets?: ExerciseSet[];
+  secs?: (number | null)[];
+  /** Circuit total, in seconds. */
+  time?: number | null;
+  /** Video link or title. */
+  link?: string;
+}
+
+export interface ExerciseLog {
+  id: string;
+  workout_no: number;
+  status: "draft" | "done";
+  date: string;
+  minutes: number | null;
+  calories: number | null;
+  feeling: number | null;
+  note: string;
+  /** Keyed by the part's position in the workout ("0", "1", ...). */
+  entries: Record<string, ExercisePartEntry>;
+  goal_log_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExerciseState {
+  user_id: string;
+  /** Plan order (null = 1..50). Skip moves a workout to the end. */
+  workout_order: number[] | null;
+  goal_id: string | null;
+}

@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck, ListChecks, NotebookPen, Target, UtensilsCrossed } from "lucide-react";
+import { CalendarCheck, Dumbbell, ListChecks, Target, UtensilsCrossed } from "lucide-react";
 
 const TABS = [
   { href: "/", label: "Today", Icon: CalendarCheck, active: "text-todo-text", dot: "bg-todo", match: ["/"] },
   { href: "/goals", label: "Goals", Icon: Target, active: "text-goals-text", dot: "bg-goals", match: ["/goals"] },
-  // Lists covers the existing To Buy and Research screens until they're combined (Session 6).
-  { href: "/lists", label: "Lists", Icon: ListChecks, active: "text-buy", dot: "bg-buy", match: ["/lists", "/buy", "/research"] },
-  { href: "/notes", label: "Notes", Icon: NotebookPen, active: "text-notes", dot: "bg-notes", match: ["/notes"] },
+  // Lists holds To Buy, To Research and Notes.
+  { href: "/lists", label: "Lists", Icon: ListChecks, active: "text-buy", dot: "bg-buy", match: ["/lists", "/buy", "/research", "/notes"] },
+  { href: "/exercise", label: "Exercise", Icon: Dumbbell, active: "text-exercise-text", dot: "bg-exercise", match: ["/exercise"] },
 ] as const;
 
 export function TabBar() {

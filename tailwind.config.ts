@@ -14,6 +14,7 @@ const config: Config = {
         buy: { DEFAULT: "#9C6B0E", soft: "#F8ECCF" },
         research: { DEFAULT: "#7A4A2A", soft: "#F0E3D6" },
         notes: { DEFAULT: "#2A2522", soft: "#E9E4DF" },
+        exercise: { DEFAULT: "#5B7A3A", text: "#456029", soft: "#E8EEDD" },
         inbox: { DEFAULT: "#5F5A36", soft: "#ECEADC" },
         partial: { DEFAULT: "#C08A1E", soft: "#FBF1D6" },
         danger: { DEFAULT: "#D92D20", soft: "#FDE3E1", text: "#B42318" },

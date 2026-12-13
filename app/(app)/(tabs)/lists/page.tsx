@@ -1,16 +1,38 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui";
-import { useStoredBoolean } from "@/lib/use-local-storage";
 import BuyPage from "../buy/page";
+import NotesPage from "../notes/page";
 import ResearchPage from "../research/page";
 
-type View = "buy" | "research";
+type View = "buy" | "research" | "notes";
+const KEY = "planorama.listsView";
 
-/** Lists tab: To Buy and To Research. Session 6 combines them into one list with filter chips. */
+/** Lists tab: To Buy, To Research and Notes. The last one picked is remembered on this device. */
 export default function ListsPage() {
-  const [research, setResearch] = useStoredBoolean("planorama.listsResearch", false);
-  const view: View = research ? "research" : "buy";
+  const [view, setView] = useState<View>("buy");
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(KEY);
+      if (stored === "buy" || stored === "research" || stored === "notes") setView(stored);
+      else if (window.localStorage.getItem("planorama.listsResearch") === "true") setView("research");
+    } catch {
+      // Storage unavailable; keep the default.
+    }
+  }, []);
+
+  function choose(v: View) {
+    setView(v);
+    try {
+      window.localStorage.setItem(KEY, v);
+    } catch {
+      // Ignore.
+    }
+  }
+
+  const activeClass = view === "buy" ? "bg-buy" : view === "research" ? "bg-research" : "bg-notes";
 
   return (
     <>
@@ -18,14 +40,15 @@ export default function ListsPage() {
         label="List"
         options={[
           { value: "buy", label: "To Buy" },
-          { value: "research", label: "To Research" },
+          { value: "research", label: "Research" },
+          { value: "notes", label: "Notes" },
         ]}
         value={view}
-        onChange={(v) => setResearch(v === "research")}
-        activeClass={view === "buy" ? "bg-buy text-white shadow-card" : "bg-research text-white shadow-card"}
+        onChange={choose}
+        activeClass={`${activeClass} text-white shadow-card`}
         className="mt-5"
       />
-      {view === "buy" ? <BuyPage /> : <ResearchPage />}
+      {view === "buy" ? <BuyPage /> : view === "research" ? <ResearchPage /> : <NotesPage />}
     </>
   );
 }
