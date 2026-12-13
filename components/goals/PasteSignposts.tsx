@@ -56,15 +56,14 @@ export function PasteSignposts({
         </label>
         <textarea
           id="paste-text"
-          autoFocus
-          rows={8}
+          rows={4}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
             setError("");
           }}
-          placeholder={"Dec 31 – Spec done: screens and flows\nJan 15, 2027 – First draft finished\nEnd of February – Shared with three people"}
-          className="field min-h-[160px] py-3 text-sm"
+          placeholder={"Jan 15 – First draft done\nEnd of February – Shared with 3 people"}
+          className="field h-[min(140px,30dvh)] min-h-[96px] resize-none py-3 text-base"
         />
         {error && <p className="text-sm text-danger-text">{error}</p>}
         <button type="button" onClick={read} disabled={!text.trim()} className="btn w-full bg-ink text-white">
@@ -101,7 +100,7 @@ export function PasteSignposts({
                 value={r.title}
                 onChange={(e) => set(r.key, { title: e.target.value })}
                 aria-label="Signpost"
-                className="min-h-[40px] min-w-0 flex-1 rounded-xl bg-cream px-3 text-sm outline-none focus:ring-2 focus:ring-ink/20"
+                className="min-h-[40px] min-w-0 flex-1 rounded-xl bg-cream px-3 text-base outline-none focus:ring-2 focus:ring-ink/20"
               />
               <button type="button" onClick={() => setRows(rows.filter((x) => x.key !== r.key))} aria-label={`Remove ${r.title}`} className="icon-btn h-9 w-9 text-ink-soft hover:bg-black/5">
                 <Trash2 size={16} />
@@ -113,7 +112,7 @@ export function PasteSignposts({
                 value={r.due_date}
                 onChange={(e) => set(r.key, { due_date: e.target.value, on: e.target.value ? true : r.on })}
                 aria-label={`Due date for ${r.title}`}
-                className={`min-h-[40px] rounded-xl px-3 text-sm outline-none focus:ring-2 focus:ring-ink/20 ${r.on && !r.due_date ? "bg-danger-soft" : "bg-cream"}`}
+                className={`min-h-[40px] rounded-xl px-3 text-base outline-none focus:ring-2 focus:ring-ink/20 ${r.on && !r.due_date ? "bg-danger-soft" : "bg-cream"}`}
               />
               {r.on && !r.due_date && <span className="text-xs font-bold text-danger-text">Needs a date</span>}
             </div>

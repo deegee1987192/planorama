@@ -301,7 +301,7 @@ export function WorkoutScreen({ no, logId }: { no?: number; logId?: string }) {
             value={fin.date}
             max={todayISO()}
             onChange={(e) => e.target.value && setFinish({ date: e.target.value })}
-            className="field min-h-[40px] w-auto rounded-xl px-2 py-1.5 text-sm"
+            className="field min-h-[40px] w-auto rounded-xl px-2 py-1.5"
           />
         </div>
         <div>
@@ -524,7 +524,7 @@ function PartCard({
               placeholder="Paste the video's link or title (optional)"
               value={entry?.link ?? ""}
               onChange={(e) => onChange({ link: e.target.value })}
-              className="field min-h-[40px] rounded-xl text-sm"
+              className="field min-h-[40px] rounded-xl"
             />
           </div>
         )}
