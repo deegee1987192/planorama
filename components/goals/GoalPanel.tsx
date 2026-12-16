@@ -7,11 +7,13 @@ import { useApp } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Sheet } from "@/components/ui";
 import { CheckpointForm } from "@/components/goals/GoalForms";
+import { GoalHistorySection } from "@/components/goals/GoalHistory";
 import { PasteSignposts } from "@/components/goals/PasteSignposts";
 import { createCheckpoint, createCheckpoints, deleteCheckpoints, logStepFor, setCheckpointReached } from "@/lib/data/goals";
 import { deleteLog, isFinished, logCheck, restoreLog, updateLog } from "@/lib/data/logs";
 import { createTask, deleteTask } from "@/lib/data/tasks";
 import { daysBetween, monthDay, relativeDayLabel } from "@/lib/dates";
+import { goalHistory } from "@/lib/goal-history";
 import type { GoalRings } from "@/lib/goal-rings";
 import type { Checkpoint, GoalLog, GoalWithParts } from "@/lib/types";
 
@@ -134,6 +136,10 @@ export function GoalPanel({
           ))}
         </ul>
       )}
+
+      <div className="mt-4">
+        <GoalHistorySection history={goalHistory(goal, logs, today)} colour={goal.colour} />
+      </div>
 
       {/* Recent entries */}
       <div className="mt-4 flex items-center justify-between">

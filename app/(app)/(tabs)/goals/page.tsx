@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Pause, Plus, Settings2, Target } from "lucide-react";
+import { BarChart3, Pause, Plus, Settings2, Target } from "lucide-react";
 import { useApp, useSyncedLoad } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
 import { EmptyState, LoadingCards, PageHeader, Sheet } from "@/components/ui";
@@ -152,6 +152,9 @@ export default function GoalsPage() {
     <>
       <PageHeader title="Goals" colorClass="text-goals-text">
         <div className="flex gap-2">
+          <Link href="/goals/history" aria-label="History" className="icon-btn bg-white text-ink shadow-card">
+            <BarChart3 size={18} />
+          </Link>
           <Link href="/goals/edit" aria-label="Manage goals" className="icon-btn bg-white text-ink shadow-card">
             <Settings2 size={18} />
           </Link>

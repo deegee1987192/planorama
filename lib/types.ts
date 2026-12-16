@@ -201,6 +201,12 @@ export interface ExercisePartEntry {
   time?: number | null;
   /** Video link or title. */
   link?: string;
+  /** Move swapped in for the planned one (a MoveId). */
+  swap?: string;
+  /** Passed (skipped) today. */
+  skip?: boolean;
+  /** How many sets, when you added or removed some. */
+  n?: number;
 }
 
 export interface ExerciseLog {

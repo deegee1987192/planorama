@@ -26,7 +26,17 @@ export type MoveId =
   | "side-plank"
   | "dead-bug"
   | "bird-dog"
-  | "glute-bridge";
+  | "glute-bridge"
+  | "push-up"
+  | "db-fly"
+  | "db-overhead-triceps"
+  | "db-curl"
+  | "hammer-curl"
+  | "incline-row"
+  | "db-pullover"
+  | "lateral-raise"
+  | "reverse-fly"
+  | "calf-raise";
 
 /** A limb or the body as a line through points [x1, y1, x2, y2, ...]. `hl` = the part that moves. */
 export interface Limb {
@@ -538,6 +548,285 @@ export const MOVES: Record<MoveId, Move> = {
       limbs: [H(30, 72, 78, 54, 106, 44), L(106, 44, 120, 81), L(34, 73, 66, 77)],
     },
   },
+  "push-up": {
+    id: "push-up",
+    name: "Push-up",
+    kind: "body",
+    tips: [
+      "Hands a little wider than your shoulders, body in one straight line from head to heels.",
+      "Lower your chest toward the floor, elbows angled back (not flared out).",
+      "Push back up. Too hard? Do them with your knees down or hands on the bench.",
+    ],
+    search: "how to do a push up beginner",
+    start: {
+      head: [32, 51],
+      limbs: [L(120, 82, 40, 56), H(40, 56, 40, 69, 40, 82)],
+    },
+    finish: {
+      head: [31, 69],
+      limbs: [L(120, 82, 40, 73), H(40, 73, 52, 67, 42, 82)],
+    },
+    captions: ["Up", "Down"],
+  },
+  "db-fly": {
+    id: "db-fly",
+    name: "DB chest fly",
+    kind: "weights",
+    tips: [
+      "Lie on the flat bench with the dumbbells over your chest, palms facing each other, elbows slightly bent.",
+      "Open your arms wide in a big arc until you feel a stretch across your chest.",
+      "Squeeze your chest to bring them back together over you. Go light: this is a stretch move.",
+    ],
+    search: "how to do a dumbbell chest fly",
+    props: flatBench,
+    start: {
+      head: [36, 48],
+      limbs: [L(44, 51, 88, 51), L(88, 51, 106, 50, 110, 82), H(48, 51, 48, 37, 48, 23)],
+      db: [[48, 21]],
+    },
+    finish: {
+      head: [36, 48],
+      limbs: [L(44, 51, 88, 51), L(88, 51, 106, 50, 110, 82), H(48, 51, 51, 60, 50, 68)],
+      db: [[50, 70]],
+    },
+    captions: ["Together", "Open wide (arms out to the sides)"],
+  },
+  "db-overhead-triceps": {
+    id: "db-overhead-triceps",
+    name: "DB overhead triceps extension",
+    kind: "weights",
+    tips: [
+      "Sit or stand tall holding one dumbbell with both hands above your head.",
+      "Bend your elbows to lower it behind your head, elbows pointing up and close in.",
+      "Straighten your arms to lift it back up. Only your forearms move.",
+    ],
+    search: "how to do a seated dumbbell overhead tricep extension",
+    start: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 75, 64, 75, 82), H(75, 22, 79, 6, 68, 14)],
+      db: [[66, 16]],
+    },
+    finish: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 75, 64, 75, 82), H(75, 22, 78, 8, 80, -3)],
+      db: [[80, -5]],
+    },
+    captions: ["Behind head", "Arms straight"],
+  },
+  "db-curl": {
+    id: "db-curl",
+    name: "DB biceps curl",
+    kind: "weights",
+    tips: [
+      "Stand tall, dumbbells at your sides, palms facing forward.",
+      "Curl them up toward your shoulders, keeping your elbows pinned to your sides.",
+      "Lower slowly all the way down. No swinging.",
+    ],
+    search: "how to do a dumbbell bicep curl",
+    start: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 75, 64, 75, 82), H(75, 22, 75, 36, 77, 50)],
+      db: [[77, 52]],
+    },
+    finish: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 75, 64, 75, 82), H(75, 22, 75, 36, 86, 26)],
+      db: [[87, 24]],
+    },
+  },
+  "hammer-curl": {
+    id: "hammer-curl",
+    name: "Hammer curl",
+    kind: "weights",
+    tips: [
+      "Stand tall, dumbbells at your sides, palms facing your legs (like holding hammers).",
+      "Curl them up with your palms still facing in, elbows at your sides.",
+      "Lower slowly. Works the biceps and forearms.",
+    ],
+    search: "how to do a dumbbell hammer curl",
+    start: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 75, 64, 75, 82), H(75, 22, 75, 36, 77, 50)],
+      db: [[77, 52]],
+    },
+    finish: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 75, 64, 75, 82), H(75, 22, 75, 36, 86, 26)],
+      db: [[87, 24]],
+    },
+  },
+  "incline-row": {
+    id: "incline-row",
+    name: "Chest-supported DB row",
+    kind: "weights",
+    tips: [
+      "Set the bench to a low incline and lie face down on it, a dumbbell in each hand hanging straight down.",
+      "Pull both dumbbells up toward your lower ribs, squeezing your shoulder blades together.",
+      "Lower slowly until your arms are straight. Your chest stays on the bench.",
+    ],
+    search: "how to do a chest supported dumbbell row incline bench",
+    props: [{ line: [50, 64, 100, 32] }, { line: [70, 52, 70, 82] }],
+    start: {
+      head: [100, 25],
+      limbs: [L(56, 57, 93, 33), L(56, 57, 42, 70, 36, 82), H(90, 36, 90, 52, 90, 66)],
+      db: [[90, 69]],
+    },
+    finish: {
+      head: [100, 25],
+      limbs: [L(56, 57, 93, 33), L(56, 57, 42, 70, 36, 82), H(90, 36, 76, 34, 80, 48)],
+      db: [[80, 50]],
+    },
+    captions: ["Arms hanging", "Pulled"],
+  },
+  "db-pullover": {
+    id: "db-pullover",
+    name: "DB pullover",
+    kind: "weights",
+    tips: [
+      "Lie on the flat bench holding one dumbbell with both hands straight above your chest.",
+      "Keeping a slight bend in your elbows, lower it back over your head until you feel a stretch.",
+      "Pull it back up over your chest using your back and chest. Go light at first.",
+    ],
+    search: "how to do a dumbbell pullover on a bench",
+    props: flatBench,
+    start: {
+      head: [36, 48],
+      limbs: [L(44, 51, 88, 51), L(88, 51, 106, 50, 110, 82), H(48, 51, 48, 37, 48, 23)],
+      db: [[48, 21]],
+    },
+    finish: {
+      head: [36, 48],
+      limbs: [L(44, 51, 88, 51), L(88, 51, 106, 50, 110, 82), H(48, 51, 34, 40, 20, 44)],
+      db: [[18, 45]],
+    },
+    captions: ["Over chest", "Over your head"],
+  },
+  "lateral-raise": {
+    id: "lateral-raise",
+    name: "Lateral raise",
+    kind: "weights",
+    tips: [
+      "Stand tall, light dumbbells at your sides, elbows slightly bent.",
+      "Raise your arms out to the sides until they're level with your shoulders.",
+      "Lower slowly. Keep your shoulders down, away from your ears.",
+    ],
+    search: "how to do a dumbbell lateral raise",
+    start: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 68, 64, 66, 82), L(75, 46, 82, 64, 84, 82), H(75, 22, 68, 36, 66, 48), H(75, 22, 82, 36, 84, 48)],
+      db: [[66, 50], [84, 50]],
+    },
+    finish: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 68, 64, 66, 82), L(75, 46, 82, 64, 84, 82), H(75, 22, 90, 22, 104, 25), H(75, 22, 60, 22, 46, 25)],
+      db: [[106, 25], [44, 25]],
+    },
+    captions: ["Start (front view)", "To shoulder height"],
+  },
+  "reverse-fly": {
+    id: "reverse-fly",
+    name: "Bent-over reverse fly",
+    kind: "weights",
+    tips: [
+      "Hold light dumbbells, bend your knees a little and hinge forward until your back is nearly level, flat.",
+      "Lift your arms out to the sides (elbows soft), squeezing your shoulder blades together.",
+      "Lower slowly. Works your upper back and the backs of your shoulders.",
+    ],
+    search: "how to do a bent over dumbbell reverse fly",
+    start: {
+      head: [105, 33],
+      limbs: [L(68, 46, 72, 64, 68, 82), L(68, 46, 98, 36), H(95, 37, 95, 52, 95, 64)],
+      db: [[95, 67]],
+    },
+    finish: {
+      head: [105, 33],
+      limbs: [L(68, 46, 72, 64, 68, 82), L(68, 46, 98, 36), H(95, 37, 90, 34, 84, 36)],
+      db: [[82, 36]],
+    },
+    captions: ["Arms hanging", "Out to the sides"],
+  },
+  "calf-raise": {
+    id: "calf-raise",
+    name: "Calf raise",
+    kind: "body",
+    tips: [
+      "Stand tall, feet hip-width apart. Hold the bench or a wall for balance.",
+      "Rise up onto your toes as high as you can and pause for a second.",
+      "Lower slowly. Hold dumbbells at your sides once it gets easy.",
+    ],
+    search: "how to do a standing calf raise",
+    start: {
+      head: [75, 11],
+      limbs: [L(75, 18, 75, 46), L(75, 46, 75, 64, 75, 80), L(72, 82, 86, 82), L(75, 22, 75, 36, 76, 50)],
+    },
+    finish: {
+      head: [75, 5],
+      limbs: [L(75, 12, 75, 40), H(75, 40, 75, 58, 76, 75), H(76, 75, 86, 82), L(75, 16, 75, 30, 76, 44)],
+    },
+    captions: ["Heels down", "On your toes"],
+  },
 };
 
 export const youtubeSearch = (query: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+
+// ---- Muscles, for the plan's rotation and for Swap -----------------------------
+
+export type Area = "cardio" | "chest" | "triceps" | "back" | "biceps" | "legs" | "glutes" | "shoulders" | "core";
+
+export const AREA: Record<MoveId, Area> = {
+  row: "cardio",
+  bike: "cardio",
+  "goblet-squat": "legs",
+  "db-rdl": "glutes",
+  "db-bench": "chest",
+  "db-incline": "chest",
+  "db-row": "back",
+  "db-press": "shoulders",
+  lunge: "legs",
+  "split-squat": "legs",
+  "hip-thrust": "glutes",
+  carry: "core",
+  "mp-row": "back",
+  "mp-press": "chest",
+  "mp-curl": "biceps",
+  "mp-triceps": "triceps",
+  "mp-chop": "core",
+  plank: "core",
+  "side-plank": "core",
+  "dead-bug": "core",
+  "bird-dog": "core",
+  "glute-bridge": "glutes",
+  "push-up": "chest",
+  "db-fly": "chest",
+  "db-overhead-triceps": "triceps",
+  "db-curl": "biceps",
+  "hammer-curl": "biceps",
+  "incline-row": "back",
+  "db-pullover": "back",
+  "lateral-raise": "shoulders",
+  "reverse-fly": "back",
+  "calf-raise": "legs",
+};
+
+/** The four muscle groups the plan rotates through (workout 3 onward). */
+export type Focus = "back" | "chest" | "legs" | "shoulders";
+
+export const FOCUS: Record<Focus, { label: string; areas: Area[] }> = {
+  back: { label: "Back & biceps", areas: ["back", "biceps"] },
+  chest: { label: "Chest & triceps", areas: ["chest", "triceps"] },
+  legs: { label: "Legs & glutes", areas: ["legs", "glutes"] },
+  shoulders: { label: "Shoulders & core", areas: ["shoulders", "core"] },
+};
+
+const focusOfArea = (a: Area): Focus | null => (Object.keys(FOCUS) as Focus[]).find((f) => FOCUS[f].areas.includes(a)) ?? null;
+
+/** Moves to swap in: same muscle first, then the rest of the same group (row <-> bike for cardio). */
+export function swapOptions(id: MoveId): MoveId[] {
+  const area = AREA[id];
+  const all = Object.keys(MOVES) as MoveId[];
+  if (area === "cardio") return all.filter((m) => m !== id && AREA[m] === "cardio");
+  const focus = focusOfArea(area);
+  const same = all.filter((m) => m !== id && AREA[m] === area);
+  const group = focus ? all.filter((m) => m !== id && AREA[m] !== area && FOCUS[focus].areas.includes(AREA[m])) : [];
+  return [...same, ...group];
+}

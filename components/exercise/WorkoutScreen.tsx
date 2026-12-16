@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, CircleHelp, PlayCircle, Trash2 } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, CircleHelp, PlayCircle, Plus, SkipForward, Trash2, X } from "lucide-react";
 import { useSyncedLoad } from "@/components/providers/AppProviders";
 import { useToast } from "@/components/providers/ToastProvider";
-import { LoadingCards } from "@/components/ui";
+import { LoadingCards, Sheet } from "@/components/ui";
 import { monthDay as formatDay, todayISO } from "@/lib/dates";
 import {
   createExerciseDraft,
@@ -19,8 +19,8 @@ import {
 } from "@/lib/data/exercise";
 import { listGoals } from "@/lib/data/goals";
 import { compare, pastEntries } from "@/lib/exercise/history";
-import { MOVES, youtubeSearch, type MoveId } from "@/lib/exercise/moves";
-import { COOL_DOWN, FEELINGS, PHASES, WARM_UP, workoutByNo, type Part, type Workout } from "@/lib/exercise/plan";
+import { AREA, FOCUS, MOVES, swapOptions, youtubeSearch, type MoveId } from "@/lib/exercise/moves";
+import { COOL_DOWN, FEELINGS, PHASES, WARM_UP, swapPart, workoutByNo, type Part, type Workout } from "@/lib/exercise/plan";
 import type { ExerciseLog, ExercisePartEntry, ExerciseSet } from "@/lib/types";
 import { HowToSheet } from "./HowTo";
 
@@ -85,6 +85,7 @@ export function WorkoutScreen({ no, logId }: { no?: number; logId?: string }) {
   const [entries, setEntries] = useState<Entries>({});
   const [fin, setFin] = useState<FinishFields>({ date: todayISO(), minutes: null, calories: null, feeling: null, note: "" });
   const [howTo, setHowTo] = useState<MoveId | null>(null);
+  const [swapping, setSwapping] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<"" | "saving" | "saved">("");
@@ -164,12 +165,25 @@ export function WorkoutScreen({ no, logId }: { no?: number; logId?: string }) {
     return () => clearTimeout(t);
   }, [persist]);
 
+  /** `part` is the planned part; a swapped-in move (entry.swap) decides the key and detail saved. */
   function setEntry(index: number, part: Part, patch: Partial<ExercisePartEntry>) {
     dirty.current = true;
     setEntries((prev) => {
-      const base: ExercisePartEntry = prev[index] ?? { k: part.key, d: part.detail, kind: part.kind, ...(part.kind === "cardio" ? { minutes: part.minutes } : {}) };
-      return { ...prev, [index]: { ...base, k: part.key, d: part.detail, kind: part.kind, ...patch } };
+      const merged = { ...(prev[index] ?? (part.kind === "cardio" ? { minutes: part.minutes } : {})), ...patch };
+      const eff = merged.swap ? swapPart(part, merged.swap as MoveId) : part;
+      return { ...prev, [index]: { ...merged, k: eff.key, d: eff.detail, kind: eff.kind } };
     });
+  }
+
+  /** Swap in another move (or back to the planned one): starts that part fresh. */
+  function swapTo(index: number, part: Part, move: MoveId | null) {
+    dirty.current = true;
+    const eff = move ? swapPart(part, move) : part;
+    setEntries((prev) => ({
+      ...prev,
+      [index]: { k: eff.key, d: eff.detail, kind: eff.kind, ...(move ? { swap: move } : {}), ...(eff.kind === "cardio" ? { minutes: eff.minutes } : {}) },
+    }));
+    setSwapping(null);
   }
 
   function setFinish(patch: Partial<FinishFields>) {
@@ -257,13 +271,18 @@ export function WorkoutScreen({ no, logId }: { no?: number; logId?: string }) {
         <h1 className="text-[26px] font-bold leading-tight tracking-tight">
           #{workout.no} {workout.name}
         </h1>
-        <p className="text-sm text-ink-soft">About {workout.minutes} min</p>
+        <p className="text-sm text-ink-soft">
+          About {workout.minutes} min{workout.focus ? ` · Focus: ${FOCUS[workout.focus].label}` : ""}
+        </p>
       </header>
 
       {!workout.video && <p className="mb-3 rounded-2xl bg-exercise-soft px-4 py-2.5 text-sm text-exercise-text">{WARM_UP}</p>}
 
       <div className="space-y-3">
-        {workout.parts.map((part, i) => (
+        {workout.parts.map((part, i) => {
+          const entry = entries[i];
+          const eff = entry?.swap ? swapPart(part, entry.swap as MoveId) : part;
+          return (
           <div key={i}>
             {part.group && part.group !== workout.parts[i - 1]?.group && (
               <p className="mb-1.5 mt-1 text-xs font-extrabold uppercase tracking-wide text-ink-soft">
@@ -271,15 +290,18 @@ export function WorkoutScreen({ no, logId }: { no?: number; logId?: string }) {
               </p>
             )}
             <PartCard
-              part={part}
-              entry={entries[i]}
+              part={eff}
+              planned={part}
+              entry={entry}
               logs={logs}
               excludeId={log?.id}
               onChange={(patch) => setEntry(i, part, patch)}
               onHowTo={setHowTo}
+              onSwap={part.move && part.kind !== "circuit" ? () => setSwapping(i) : undefined}
             />
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {!workout.video && <p className="mt-3 rounded-2xl bg-exercise-soft px-4 py-2.5 text-sm text-exercise-text">{COOL_DOWN}</p>}
@@ -346,6 +368,70 @@ export function WorkoutScreen({ no, logId }: { no?: number; logId?: string }) {
       </section>
 
       <HowToSheet move={howTo} onClose={() => setHowTo(null)} />
+
+      <Sheet open={swapping !== null} onClose={() => setSwapping(null)} title="Swap for">
+        {swapping !== null && workout.parts[swapping]?.move && (
+          <SwapList
+            planned={workout.parts[swapping]}
+            current={(entries[swapping]?.swap as MoveId | undefined) ?? null}
+            onPick={(m) => swapTo(swapping, workout.parts[swapping], m)}
+            onHowTo={setHowTo}
+          />
+        )}
+      </Sheet>
+    </div>
+  );
+}
+
+const AREA_LABEL: Record<string, string> = {
+  cardio: "Cardio",
+  chest: "Chest",
+  triceps: "Triceps",
+  back: "Back",
+  biceps: "Biceps",
+  legs: "Legs",
+  glutes: "Glutes",
+  shoulders: "Shoulders",
+  core: "Core",
+};
+
+/** Moves for the same muscles, same muscle first. */
+function SwapList({
+  planned,
+  current,
+  onPick,
+  onHowTo,
+}: {
+  planned: Part;
+  current: MoveId | null;
+  onPick: (m: MoveId | null) => void;
+  onHowTo: (m: MoveId) => void;
+}) {
+  const from = planned.move!;
+  const options = swapOptions(from);
+  const row = (m: MoveId, onClick: () => void, note: string, on: boolean) => (
+    <li key={m} className="flex items-center gap-1 border-t border-line first:border-t-0">
+      <button type="button" onClick={onClick} className={`flex min-h-[52px] flex-1 flex-col items-start justify-center px-1 text-left ${on ? "text-exercise-text" : ""}`}>
+        <span className="font-bold leading-tight">
+          {MOVES[m].name}
+          {on && " ✓"}
+        </span>
+        <span className="text-xs text-ink-soft">{note}</span>
+      </button>
+      <button type="button" onClick={() => onHowTo(m)} className="icon-btn text-ink-soft" aria-label={`How to do ${MOVES[m].name}`}>
+        <CircleHelp size={20} />
+      </button>
+    </li>
+  );
+  return (
+    <div>
+      <p className="mb-2 text-sm text-ink-soft">
+        Instead of <b>{MOVES[from].name}</b> today. Same sets and reps; Last and Best follow the move you pick.
+      </p>
+      <ul>
+        {row(from, () => onPick(null), "As planned", current === null)}
+        {options.map((m) => row(m, () => onPick(m), AREA[m] === AREA[from] ? `${AREA_LABEL[AREA[m]]} · same muscle` : AREA_LABEL[AREA[m]], current === m))}
+      </ul>
     </div>
   );
 }
@@ -360,25 +446,35 @@ function BackLink() {
 
 function PartCard({
   part,
+  planned,
   entry,
   logs,
   excludeId,
   onChange,
   onHowTo,
+  onSwap,
 }: {
+  /** The part as it is today (with any swap). */
   part: Part;
+  planned: Part;
   entry: ExercisePartEntry | undefined;
   logs: ExerciseLog[];
   excludeId?: string;
   onChange: (patch: Partial<ExercisePartEntry>) => void;
   onHowTo: (m: MoveId) => void;
+  onSwap?: () => void;
 }) {
   const cmp = compare(part, logs, excludeId);
   const lastEntry = pastEntries(logs, part.key, excludeId)[0]?.entry;
-  const setCount = part.sets ?? 1;
+  const setCount = Math.max(1, entry?.n ?? part.sets ?? 1);
+  const swapped = part.move !== planned.move;
+  const canPass = part.kind !== "note" && part.kind !== "video";
+
+  const blankSets = (): ExerciseSet[] => Array.from({ length: setCount }, (_, j) => ({ ...(entry?.sets?.[j] ?? {}) }));
+  const blankSecs = () => Array.from({ length: setCount }, (_, j) => entry?.secs?.[j] ?? null);
 
   function setSet(i: number, patch: Partial<ExerciseSet>) {
-    const sets: ExerciseSet[] = Array.from({ length: setCount }, (_, j) => ({ ...(entry?.sets?.[j] ?? {}) }));
+    const sets = blankSets();
     sets[i] = { ...sets[i], ...patch };
     // A new weight carries down to the sets below that are still empty.
     if (patch.w !== undefined && patch.w != null) for (let j = i + 1; j < setCount; j++) if (sets[j].w == null) sets[j].w = patch.w;
@@ -386,9 +482,53 @@ function PartCard({
   }
 
   function setSecs(i: number, n: number | null) {
-    const secs = Array.from({ length: setCount }, (_, j) => entry?.secs?.[j] ?? null);
+    const secs = blankSecs();
     secs[i] = n;
     onChange({ secs });
+  }
+
+  /** Adds a set at the end, with the same weight as the one before it. */
+  function addSet() {
+    const sets = blankSets();
+    const prevW = sets[setCount - 1]?.w;
+    sets.push(prevW != null ? { w: prevW } : {});
+    onChange({ n: setCount + 1, sets, ...(part.kind === "hold" ? { secs: [...blankSecs(), null] } : {}) });
+  }
+
+  function removeSet(i: number) {
+    if (setCount <= 1) return;
+    const sets = blankSets();
+    const secs = blankSecs();
+    sets.splice(i, 1);
+    secs.splice(i, 1);
+    onChange({ n: setCount - 1, sets, secs });
+  }
+
+  const removeBtn = (i: number) =>
+    setCount > 1 ? (
+      <button type="button" onClick={() => removeSet(i)} className="icon-btn h-9 w-9 shrink-0 text-ink-faint" aria-label={`Delete set ${i + 1}`}>
+        <X size={16} />
+      </button>
+    ) : null;
+
+  const addBtn = (
+    <button type="button" onClick={addSet} className="btn mt-1 min-h-[36px] bg-cream px-3 text-xs text-ink-soft">
+      <Plus size={14} /> Add set
+    </button>
+  );
+
+  if (entry?.skip) {
+    return (
+      <section className="card flex items-center justify-between gap-2 px-4 py-3 opacity-70">
+        <div className="min-w-0">
+          <h3 className="font-bold leading-tight text-ink-soft line-through">{part.title}</h3>
+          <p className="text-xs text-ink-soft">Passed today</p>
+        </div>
+        <button type="button" onClick={() => onChange({ skip: false })} className="btn min-h-[36px] bg-cream px-3 text-xs text-ink">
+          Do it after all
+        </button>
+      </section>
+    );
   }
 
   const timeMin = entry?.time != null ? Math.floor(entry.time / 60) : null;
@@ -403,7 +543,11 @@ function PartCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-bold leading-tight">{part.title}</h3>
-          <p className="text-sm text-ink-soft">{part.detail}</p>
+          <p className="text-sm text-ink-soft">
+            {part.detail}
+            {setCount !== (part.sets ?? 1) && part.sets ? ` · doing ${setCount} sets` : ""}
+          </p>
+          {swapped && planned.move && <p className="text-xs font-semibold text-exercise-text">Swapped for {MOVES[planned.move].name}</p>}
         </div>
         {part.move && (
           <button type="button" onClick={() => onHowTo(part.move!)} className="icon-btn -mr-2 -mt-2 text-ink-soft" aria-label={`How to do ${MOVES[part.move].name}`}>
@@ -411,6 +555,21 @@ function PartCard({
           </button>
         )}
       </div>
+
+      {(onSwap || canPass) && (
+        <div className="mt-1.5 flex gap-1.5">
+          {onSwap && (
+            <button type="button" onClick={onSwap} className="btn min-h-[34px] border border-line bg-white px-3 text-xs text-ink">
+              <ArrowLeftRight size={14} /> Swap
+            </button>
+          )}
+          {canPass && (
+            <button type="button" onClick={() => onChange({ skip: true })} className="btn min-h-[34px] border border-line bg-white px-3 text-xs text-ink">
+              <SkipForward size={14} /> Pass
+            </button>
+          )}
+        </div>
+      )}
 
       {(cmp.last || cmp.best) && (
         <p className="mt-1 text-xs font-semibold text-exercise-text">
@@ -453,34 +612,42 @@ function PartCard({
                   <NumInput value={s?.w} onChange={(n) => setSet(i, { w: n })} placeholder={lastW ? String(lastW) : unit} label={`Set ${i + 1} ${unit === "dial" ? "dial" : "weight"}`} />
                   <span className="text-ink-soft">{unit === "dial" ? "dial" : "lb"} ×</span>
                   <NumInput value={s?.r} onChange={(n) => setSet(i, { r: n })} placeholder={repsTarget} label={`Set ${i + 1} reps`} className="w-14" />
-                  <span className="text-ink-soft">reps</span>
+                  <span className="flex-1 text-ink-soft">reps</span>
+                  {removeBtn(i)}
                 </div>
               );
             })}
+            {addBtn}
           </div>
         )}
 
         {part.kind === "body" && (
-          <div className="flex flex-wrap gap-2">
+          <div className="space-y-1.5">
             {Array.from({ length: setCount }, (_, i) => (
-              <label key={i} className="flex items-center gap-1">
-                <span className="text-xs font-semibold text-ink-faint">Set {i + 1}</span>
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-12 text-xs font-semibold text-ink-faint">Set {i + 1}</span>
                 <NumInput value={entry?.sets?.[i]?.r} onChange={(n) => setSet(i, { r: n })} placeholder={repsTarget} label={`Set ${i + 1} reps`} className="w-14" />
-              </label>
+                <span className="text-ink-soft">reps{part.reps?.includes("side") ? "/side" : ""} +</span>
+                <NumInput value={entry?.sets?.[i]?.w} onChange={(n) => setSet(i, { w: n })} placeholder="0" label={`Set ${i + 1} added weight`} className="w-14" />
+                <span className="flex-1 text-ink-soft">lb</span>
+                {removeBtn(i)}
+              </div>
             ))}
-            <span className="self-center text-ink-soft">reps{part.reps?.includes("side") ? " each side" : ""}</span>
+            {addBtn}
           </div>
         )}
 
         {part.kind === "hold" && (
-          <div className="flex flex-wrap gap-2">
+          <div className="space-y-1.5">
             {Array.from({ length: setCount }, (_, i) => (
-              <label key={i} className="flex items-center gap-1">
-                <span className="text-xs font-semibold text-ink-faint">Set {i + 1}</span>
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-12 text-xs font-semibold text-ink-faint">Set {i + 1}</span>
                 <NumInput value={entry?.secs?.[i]} onChange={(n) => setSecs(i, n)} placeholder={part.secs ? String(part.secs) : "s"} label={`Set ${i + 1} seconds`} className="w-14" />
-              </label>
+                <span className="flex-1 text-ink-soft">seconds</span>
+                {removeBtn(i)}
+              </div>
             ))}
-            <span className="self-center text-ink-soft">seconds</span>
+            {addBtn}
           </div>
         )}
 
