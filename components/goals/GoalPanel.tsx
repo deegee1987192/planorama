@@ -306,7 +306,7 @@ function SignpostRow({
         </p>
       </div>
       {!done && (
-        <div className="ml-11 flex gap-1.5 sm:ml-0">
+        <div className="ml-11 flex basis-full gap-1.5">
           <button type="button" onClick={() => onAdd(doOn)} className="btn min-h-[36px] border border-line bg-white px-3 text-xs text-ink">
             <CalendarCheck size={14} /> {doOn === today ? "Today" : `On ${monthDay(doOn)}`}
           </button>
